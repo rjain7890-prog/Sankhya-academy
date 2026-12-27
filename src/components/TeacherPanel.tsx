@@ -1,0 +1,1242 @@
+import { CheckCircle2, Plus, Trash2, Upload, XCircle } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import {
+  approveEnrollment,
+  deleteClassWithLink,
+  deleteNoteWithContent,
+  deleteTestWithPaper,
+  fetchAllAttemptsAdmin,
+  fetchAllEnrollments,
+  fetchAllInquiries,
+  fetchAllUsers,
+  fetchClassLink,
+  fetchNoteContent,
+  fetchTestPaper,
+  markInquiryContacted,
+  saveClassWithLink,
+  saveNoteWithContent,
+  saveTestWithPaper,
+  seedStarterCurriculum,
+  setStudentProAccess,
+} from '../lib/firestoreApi';
+import {
+  EXAM_OPTIONS,
+  type AccessMode,
+  type ClassItem,
+  type ClassType,
+  type Enrollment,
+  type ExamCategory,
+  type Inquiry,
+  type LanguageMode,
+  type MockTest,
+  type NoteSubject,
+  type StudyNote,
+  type SubjectType,
+  type TestAttempt,
+  type TestQuestion,
+  type TestSubject,
+  type UserProfile,
+} from '../types/models';
+
+interface TeacherPanelProps {
+  classes: ClassItem[];
+  notes: StudyNote[];
+  tests: MockTest[];
+  usingStarterData: boolean;
+  onRefreshCatalog: () => Promise<void>;
+}
+
+type Tab = 'classes' | 'notes' | 'tests' | 'students';
+
+export function TeacherPanel({
+  classes,
+  notes,
+  tests,
+  usingStarterData,
+  onRefreshCatalog,
+}: TeacherPanelProps) {
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>('classes');
+  const [statusMsg, setStatusMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [seeding, setSeeding] = useState(false);
+
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [students, setStudents] = useState<UserProfile[]>([]);
+  const [attempts, setAttempts] = useState<TestAttempt[]>([]);
+  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+
+  // Class form state
+  const [editingClassId, setEditingClassId] = useState<string | undefined>(undefined);
+  const [clsTitle, setClsTitle] = useState('');
+  const [clsDesc, setClsDesc] = useState('');
+  const [clsExam, setClsExam] = useState<ExamCategory>('CDS');
+  const [clsSubject, setClsSubject] = useState<SubjectType>('Maths');
+  const [clsMode, setClsMode] = useState<AccessMode>('free');
+  const [clsPrice, setClsPrice] = useState(0);
+  const [clsType, setClsType] = useState<ClassType>('live');
+  const [clsSchedule, setClsSchedule] = useState('Mon, Wed, Fri · 7:00 PM IST');
+  const [clsDuration, setClsDuration] = useState(60);
+  const [clsTopic, setClsTopic] = useState('Trigonometry');
+  const [clsMeetUrl, setClsMeetUrl] = useState('');
+  const [clsRecUrl, setClsRecUrl] = useState('');
+
+  // Note form state
+  const [editingNoteId, setEditingNoteId] = useState<string | undefined>(undefined);
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteSummary, setNoteSummary] = useState('');
+  const [noteExam, setNoteExam] = useState<ExamCategory>('SSC');
+  const [noteSubject, setNoteSubject] = useState<NoteSubject>('Maths');
+  const [noteTopic, setNoteTopic] = useState('');
+  const [noteMode, setNoteMode] = useState<AccessMode>('free');
+  const [notePrice, setNotePrice] = useState(0);
+  const [notePages, setNotePages] = useState(8);
+  const [noteReadMins, setNoteReadMins] = useState(10);
+  const [noteLang, setNoteLang] = useState<LanguageMode>('Bilingual');
+  const [noteBody, setNoteBody] = useState('');
+  const [noteDownloadUrl, setNoteDownloadUrl] = useState('');
+
+  // Test form state
+  const [editingTestId, setEditingTestId] = useState<string | undefined>(undefined);
+  const [testTitle, setTestTitle] = useState('');
+  const [testDesc, setTestDesc] = useState('');
+  const [testExam, setTestExam] = useState<ExamCategory>('SSC');
+  const [testSubject, setTestSubject] = useState<TestSubject>('Maths');
+  const [testMode, setTestMode] = useState<AccessMode>('free');
+  const [testPrice, setTestPrice] = useState(0);
+  const [testDuration, setTestDuration] = useState(15);
+  const [testNegative, setTestNegative] = useState(0.25);
+  const [testQuestions, setTestQuestions] = useState<TestQuestion[]>([
+    {
+      id: 'q1',
+      prompt: '',
+      options: ['', '', '', ''],
+      correctIndex: 0,
+      marks: 2,
+      explanation: '',
+    },
+  ]);
+
+  const loadAdminRecords = useCallback(async () => {
+    try {
+      const [enr, usr, att, inq] = await Promise.all([
+        fetchAllEnrollments(),
+        fetchAllUsers(),
+        fetchAllAttemptsAdmin(),
+        fetchAllInquiries(),
+      ]);
+      setEnrollments(enr);
+      setStudents(usr);
+      setAttempts(att);
+      setInquiries(inq);
+    } catch (err) {
+      console.error('Could not load admin records:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAdminRecords();
+  }, [loadAdminRecords]);
+
+  const flash = (msg: string, isErr = false) => {
+    if (isErr) {
+      setErrorMsg(msg);
+      setStatusMsg('');
+    } else {
+      setStatusMsg(msg);
+      setErrorMsg('');
+    }
+    window.setTimeout(() => {
+      setStatusMsg('');
+      setErrorMsg('');
+    }, 4500);
+  };
+
+  const handleSeed = async () => {
+    if (!user) return;
+    setSeeding(true);
+    try {
+      await seedStarterCurriculum(user.uid);
+      await onRefreshCatalog();
+      flash('Starter classes, notes, and mock tests published to Firestore.');
+    } catch {
+      flash('Failed to publish starter content.', true);
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const resetClassForm = () => {
+    setEditingClassId(undefined);
+    setClsTitle('');
+    setClsDesc('');
+    setClsMode('free');
+    setClsPrice(0);
+    setClsTopic('');
+    setClsMeetUrl('');
+    setClsRecUrl('');
+  };
+
+  const handleEditClass = async (item: ClassItem) => {
+    setEditingClassId(item.id);
+    setClsTitle(item.title);
+    setClsDesc(item.description);
+    setClsExam(item.exam);
+    setClsSubject(item.subject);
+    setClsMode(item.accessMode);
+    setClsPrice(item.price);
+    setClsType(item.classType);
+    setClsSchedule(item.scheduleText);
+    setClsDuration(item.durationMins);
+    setClsTopic(item.topic);
+    try {
+      const link = await fetchClassLink(item.id);
+      setClsMeetUrl(link?.meetingUrl || '');
+      setClsRecUrl(link?.recordingUrl || '');
+    } catch {
+      setClsMeetUrl('');
+      setClsRecUrl('');
+    }
+  };
+
+  const handleSaveClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    try {
+      await saveClassWithLink(
+        user.uid,
+        {
+          title: clsTitle,
+          description: clsDesc,
+          exam: clsExam,
+          subject: clsSubject,
+          accessMode: clsMode,
+          price: clsMode === 'free' ? 0 : clsPrice,
+          classType: clsType,
+          scheduleText: clsSchedule,
+          durationMins: clsDuration,
+          topic: clsTopic || 'General',
+        },
+        { meetingUrl: clsMeetUrl, recordingUrl: clsRecUrl },
+        editingClassId
+      );
+      resetClassForm();
+      await onRefreshCatalog();
+      flash('Class saved successfully.');
+    } catch {
+      flash('Could not save class. Ensure URLs start with https://', true);
+    }
+  };
+
+  const resetNoteForm = () => {
+    setEditingNoteId(undefined);
+    setNoteTitle('');
+    setNoteSummary('');
+    setNoteTopic('');
+    setNoteMode('free');
+    setNotePrice(0);
+    setNoteBody('');
+    setNoteDownloadUrl('');
+  };
+
+  const handleEditNote = async (item: StudyNote) => {
+    setEditingNoteId(item.id);
+    setNoteTitle(item.title);
+    setNoteSummary(item.summary);
+    setNoteExam(item.exam);
+    setNoteSubject(item.subject);
+    setNoteTopic(item.topic);
+    setNoteMode(item.accessMode);
+    setNotePrice(item.price);
+    setNotePages(item.pages);
+    setNoteReadMins(item.readMins);
+    setNoteLang(item.language);
+    try {
+      const content = await fetchNoteContent(item.id);
+      setNoteBody(content?.bodyText || '');
+      setNoteDownloadUrl(content?.downloadUrl || '');
+    } catch {
+      setNoteBody('');
+      setNoteDownloadUrl('');
+    }
+  };
+
+  const handleSaveNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    try {
+      await saveNoteWithContent(
+        user.uid,
+        {
+          title: noteTitle,
+          summary: noteSummary,
+          exam: noteExam,
+          subject: noteSubject,
+          topic: noteTopic || 'General',
+          accessMode: noteMode,
+          price: noteMode === 'free' ? 0 : notePrice,
+          pages: notePages,
+          readMins: noteReadMins,
+          language: noteLang,
+        },
+        { bodyText: noteBody, downloadUrl: noteDownloadUrl },
+        editingNoteId
+      );
+      resetNoteForm();
+      await onRefreshCatalog();
+      flash('Study note saved successfully.');
+    } catch {
+      flash('Could not save study note. Check that body text is not empty.', true);
+    }
+  };
+
+  const resetTestForm = () => {
+    setEditingTestId(undefined);
+    setTestTitle('');
+    setTestDesc('');
+    setTestMode('free');
+    setTestPrice(0);
+    setTestDuration(15);
+    setTestNegative(0.25);
+    setTestQuestions([
+      {
+        id: 'q1',
+        prompt: '',
+        options: ['', '', '', ''],
+        correctIndex: 0,
+        marks: 2,
+        explanation: '',
+      },
+    ]);
+  };
+
+  const handleEditTest = async (item: MockTest) => {
+    setEditingTestId(item.id);
+    setTestTitle(item.title);
+    setTestDesc(item.description);
+    setTestExam(item.exam);
+    setTestSubject(item.subject);
+    setTestMode(item.accessMode);
+    setTestPrice(item.price);
+    setTestDuration(item.durationMins);
+    setTestNegative(item.negativeMark);
+    try {
+      const paper = await fetchTestPaper(item.id);
+      if (paper?.questions?.length) {
+        setTestQuestions(paper.questions);
+      }
+    } catch {
+      // keep existing
+    }
+  };
+
+  const handleSaveTest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const validQs = testQuestions.filter((q) => q.prompt.trim().length > 2);
+    if (validQs.length === 0) {
+      flash('Please enter at least 1 valid question.', true);
+      return;
+    }
+    try {
+      await saveTestWithPaper(
+        user.uid,
+        {
+          title: testTitle,
+          description: testDesc,
+          exam: testExam,
+          subject: testSubject,
+          accessMode: testMode,
+          price: testMode === 'free' ? 0 : testPrice,
+          durationMins: testDuration,
+          totalMarks: validQs.reduce((s, q) => s + (Number(q.marks) || 1), 0),
+          negativeMark: testNegative,
+          questionCount: validQs.length,
+        },
+        {
+          accessMode: testMode,
+          questions: validQs,
+        },
+        editingTestId
+      );
+      resetTestForm();
+      await onRefreshCatalog();
+      flash('Mock test saved with all questions.');
+    } catch {
+      flash('Could not save mock test.', true);
+    }
+  };
+
+  const pendingEnrollments = enrollments.filter((e) => e.status === 'pending').length;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-6">
+        <div>
+          <p className="text-xs font-medium text-[#1D4ED8] mb-1">Teacher Admin Studio</p>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            Manage Classes, Notes & Tests
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Add or edit content in Free or Paid mode, build mock tests, and approve student enrollments.
+          </p>
+        </div>
+
+        {usingStarterData && (
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={() => void handleSeed()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          >
+            <Upload className="w-4 h-4" />
+            {seeding ? 'Publishing...' : 'Publish Starter Curriculum to Database'}
+          </button>
+        )}
+      </div>
+
+      {statusMsg && (
+        <div className="px-4 py-3 text-sm font-medium text-[#047857] bg-emerald-50 border border-emerald-200 rounded-lg">
+          {statusMsg}
+        </div>
+      )}
+      {errorMsg && (
+        <div className="px-4 py-3 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 border border-slate-200 rounded-xl bg-white divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
+        <div className="p-4">
+          <p className="text-xs text-slate-500">Classes</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">{classes.length}</p>
+        </div>
+        <div className="p-4">
+          <p className="text-xs text-slate-500">Study Notes</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">{notes.length}</p>
+        </div>
+        <div className="p-4">
+          <p className="text-xs text-slate-500">Mock Tests</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">{tests.length}</p>
+        </div>
+        <div className="p-4">
+          <p className="text-xs text-slate-500">Pending Requests</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-[#B45309]">
+            {pendingEnrollments}
+          </p>
+        </div>
+        <div className="p-4">
+          <p className="text-xs text-slate-500">Test Attempts</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">
+            {attempts.length}
+          </p>
+        </div>
+      </div>
+
+      {/* Sub-navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+        {(
+          [
+            { id: 'classes', label: 'Manage Classes' },
+            { id: 'notes', label: 'Manage Notes' },
+            { id: 'tests', label: 'Manage Tests' },
+            { id: 'students', label: `Students & Requests (${pendingEnrollments})` },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              tab === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: Classes */}
+      {tab === 'classes' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={(e) => void handleSaveClass(e)}
+            className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">
+                {editingClassId ? 'Edit Class' : 'Add New Class'}
+              </h2>
+              {editingClassId && (
+                <button type="button" onClick={resetClassForm} className="text-xs text-slate-500 hover:underline">
+                  Cancel edit
+                </button>
+              )}
+            </div>
+
+            <input
+              required
+              type="text"
+              placeholder="Class title (e.g., CDS Geometry Live Batch)"
+              value={clsTitle}
+              onChange={(e) => setClsTitle(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <textarea
+              rows={2}
+              placeholder="Short description for students"
+              value={clsDesc}
+              onChange={(e) => setClsDesc(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={clsExam}
+                onChange={(e) => setClsExam(e.target.value as ExamCategory)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                {EXAM_OPTIONS.map((ex) => (
+                  <option key={ex} value={ex}>{ex}</option>
+                ))}
+              </select>
+              <select
+                value={clsSubject}
+                onChange={(e) => setClsSubject(e.target.value as SubjectType)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="Maths">Maths</option>
+                <option value="Reasoning">Reasoning</option>
+                <option value="Both">Both</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <select
+                value={clsMode}
+                onChange={(e) => setClsMode(e.target.value as AccessMode)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="free">Free</option>
+                <option value="paid">Paid</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                disabled={clsMode === 'free'}
+                value={clsPrice}
+                onChange={(e) => setClsPrice(Number(e.target.value))}
+                placeholder="Price ₹"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
+              />
+              <select
+                value={clsType}
+                onChange={(e) => setClsType(e.target.value as ClassType)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="live">Live</option>
+                <option value="recorded">Recorded</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                required
+                type="text"
+                placeholder="Schedule (e.g., Mon-Fri 7 PM)"
+                value={clsSchedule}
+                onChange={(e) => setClsSchedule(e.target.value)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                min={10}
+                max={300}
+                value={clsDuration}
+                onChange={(e) => setClsDuration(Number(e.target.value))}
+                placeholder="Minutes"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <input
+              required
+              type="text"
+              placeholder="Topic (e.g., Trigonometry)"
+              value={clsTopic}
+              onChange={(e) => setClsTopic(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="url"
+              placeholder="Live Meeting URL (https://meet.google.com/...)"
+              value={clsMeetUrl}
+              onChange={(e) => setClsMeetUrl(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="url"
+              placeholder="Recording Video URL (https://youtube.com/...)"
+              value={clsRecUrl}
+              onChange={(e) => setClsRecUrl(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg"
+            >
+              {editingClassId ? 'Update Class' : 'Publish Class'}
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+            <h2 className="text-lg font-bold text-slate-900">Published Classes</h2>
+            <div className="divide-y divide-slate-200">
+              {classes.map((item) => (
+                <div key={item.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">
+                      {item.exam} · {item.subject} ·{' '}
+                      <span className={item.accessMode === 'free' ? 'text-[#047857] font-semibold' : 'text-[#B45309] font-semibold'}>
+                        {item.accessMode === 'free' ? 'Free' : `Paid ₹${item.price}`}
+                      </span>
+                    </p>
+                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleEditClass(item)}
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      Edit
+                    </button>
+                    {!usingStarterData && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteClassWithLink(item.id);
+                          await onRefreshCatalog();
+                          flash('Class deleted.');
+                        }}
+                        aria-label={`Delete ${item.title}`}
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: Notes */}
+      {tab === 'notes' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={(e) => void handleSaveNote(e)}
+            className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">
+                {editingNoteId ? 'Edit Study Note' : 'Add Study Note'}
+              </h2>
+              {editingNoteId && (
+                <button type="button" onClick={resetNoteForm} className="text-xs text-slate-500 hover:underline">
+                  Cancel edit
+                </button>
+              )}
+            </div>
+
+            <input
+              required
+              type="text"
+              placeholder="Note title (e.g., Ratio & Proportion Formula Sheet)"
+              value={noteTitle}
+              onChange={(e) => setNoteTitle(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <textarea
+              rows={2}
+              placeholder="Short summary"
+              value={noteSummary}
+              onChange={(e) => setNoteSummary(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={noteExam}
+                onChange={(e) => setNoteExam(e.target.value as ExamCategory)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                {EXAM_OPTIONS.map((ex) => (
+                  <option key={ex} value={ex}>{ex}</option>
+                ))}
+              </select>
+              <select
+                value={noteSubject}
+                onChange={(e) => setNoteSubject(e.target.value as NoteSubject)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="Maths">Maths</option>
+                <option value="Reasoning">Reasoning</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <select
+                value={noteMode}
+                onChange={(e) => setNoteMode(e.target.value as AccessMode)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="free">Free</option>
+                <option value="paid">Paid</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                disabled={noteMode === 'free'}
+                value={notePrice}
+                onChange={(e) => setNotePrice(Number(e.target.value))}
+                placeholder="Price ₹"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
+              />
+              <select
+                value={noteLang}
+                onChange={(e) => setNoteLang(e.target.value as LanguageMode)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="Bilingual">Bilingual</option>
+                <option value="English">English</option>
+                <option value="Hindi">Hindi</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <input
+                required
+                type="text"
+                placeholder="Topic"
+                value={noteTopic}
+                onChange={(e) => setNoteTopic(e.target.value)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                min={1}
+                value={notePages}
+                onChange={(e) => setNotePages(Number(e.target.value))}
+                placeholder="Pages"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                min={1}
+                value={noteReadMins}
+                onChange={(e) => setNoteReadMins(Number(e.target.value))}
+                placeholder="Read mins"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <textarea
+              required
+              rows={6}
+              placeholder="Write complete formulas, shortcuts, and solved examples here..."
+              value={noteBody}
+              onChange={(e) => setNoteBody(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
+            />
+            <input
+              type="url"
+              placeholder="Optional PDF Download URL (https://...)"
+              value={noteDownloadUrl}
+              onChange={(e) => setNoteDownloadUrl(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg"
+            >
+              {editingNoteId ? 'Update Note' : 'Publish Note'}
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+            <h2 className="text-lg font-bold text-slate-900">Published Study Notes</h2>
+            <div className="divide-y divide-slate-200">
+              {notes.map((item) => (
+                <div key={item.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">
+                      {item.exam} · {item.subject} · {item.language} ·{' '}
+                      <span className={item.accessMode === 'free' ? 'text-[#047857] font-semibold' : 'text-[#B45309] font-semibold'}>
+                        {item.accessMode === 'free' ? 'Free' : `Paid ₹${item.price}`}
+                      </span>
+                    </p>
+                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleEditNote(item)}
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      Edit
+                    </button>
+                    {!usingStarterData && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteNoteWithContent(item.id);
+                          await onRefreshCatalog();
+                          flash('Study note deleted.');
+                        }}
+                        aria-label={`Delete ${item.title}`}
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Tests */}
+      {tab === 'tests' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={(e) => void handleSaveTest(e)}
+            className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">
+                {editingTestId ? 'Edit Mock Test' : 'Create Online Mock Test'}
+              </h2>
+              {editingTestId && (
+                <button type="button" onClick={resetTestForm} className="text-xs text-slate-500 hover:underline">
+                  Cancel edit
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                required
+                type="text"
+                placeholder="Test title"
+                value={testTitle}
+                onChange={(e) => setTestTitle(e.target.value)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+              <select
+                value={testExam}
+                onChange={(e) => setTestExam(e.target.value as ExamCategory)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                {EXAM_OPTIONS.map((ex) => (
+                  <option key={ex} value={ex}>{ex}</option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              rows={2}
+              placeholder="Test instructions or syllabus scope"
+              value={testDesc}
+              onChange={(e) => setTestDesc(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <select
+                value={testSubject}
+                onChange={(e) => setTestSubject(e.target.value as TestSubject)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="Maths">Maths</option>
+                <option value="Reasoning">Reasoning</option>
+                <option value="Full Mock">Full Mock</option>
+              </select>
+              <select
+                value={testMode}
+                onChange={(e) => setTestMode(e.target.value as AccessMode)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="free">Free</option>
+                <option value="paid">Paid</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                disabled={testMode === 'free'}
+                value={testPrice}
+                onChange={(e) => setTestPrice(Number(e.target.value))}
+                placeholder="₹ Price"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
+              />
+              <input
+                type="number"
+                min={5}
+                max={180}
+                value={testDuration}
+                onChange={(e) => setTestDuration(Number(e.target.value))}
+                placeholder="Mins"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+              <input
+                type="number"
+                step="0.05"
+                min={0}
+                max={2}
+                value={testNegative}
+                onChange={(e) => setTestNegative(Number(e.target.value))}
+                placeholder="Neg mark"
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+
+            <div className="space-y-4 pt-3 border-t border-slate-200">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Questions ({testQuestions.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTestQuestions((prev) => [
+                      ...prev,
+                      {
+                        id: `q${prev.length + 1}`,
+                        prompt: '',
+                        options: ['', '', '', ''],
+                        correctIndex: 0,
+                        marks: 2,
+                        explanation: '',
+                      },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-[#1D4ED8]/10 hover:bg-[#1D4ED8]/15 rounded-lg"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Question
+                </button>
+              </div>
+
+              {testQuestions.map((q, idx) => (
+                <div key={q.id} className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-semibold text-slate-700">Q{idx + 1}</span>
+                    {testQuestions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTestQuestions((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    required
+                    type="text"
+                    placeholder="Question text"
+                    value={q.prompt}
+                    onChange={(e) => {
+                      const next = [...testQuestions];
+                      next[idx] = { ...q, prompt: e.target.value };
+                      setTestQuestions(next);
+                    }}
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {q.options.map((opt, optIdx) => (
+                      <input
+                        key={`${q.id}-o-${optIdx}`}
+                        required
+                        type="text"
+                        placeholder={`Option ${['A', 'B', 'C', 'D'][optIdx]}`}
+                        value={opt}
+                        onChange={(e) => {
+                          const opts: [string, string, string, string] = [...q.options] as [
+                            string,
+                            string,
+                            string,
+                            string,
+                          ];
+                          opts[optIdx] = e.target.value;
+                          const next = [...testQuestions];
+                          next[idx] = { ...q, options: opts };
+                          setTestQuestions(next);
+                        }}
+                        className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg"
+                      />
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <select
+                      value={q.correctIndex}
+                      onChange={(e) => {
+                        const next = [...testQuestions];
+                        next[idx] = { ...q, correctIndex: Number(e.target.value) };
+                        setTestQuestions(next);
+                      }}
+                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"
+                    >
+                      <option value={0}>Correct: A</option>
+                      <option value={1}>Correct: B</option>
+                      <option value={2}>Correct: C</option>
+                      <option value={3}>Correct: D</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={q.marks}
+                      onChange={(e) => {
+                        const next = [...testQuestions];
+                        next[idx] = { ...q, marks: Number(e.target.value) };
+                        setTestQuestions(next);
+                      }}
+                      placeholder="Marks"
+                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Step-by-step explanation"
+                    value={q.explanation}
+                    onChange={(e) => {
+                      const next = [...testQuestions];
+                      next[idx] = { ...q, explanation: e.target.value };
+                      setTestQuestions(next);
+                    }}
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg"
+            >
+              {editingTestId ? 'Update Mock Test' : 'Publish Mock Test'}
+            </button>
+          </form>
+
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+            <h2 className="text-lg font-bold text-slate-900">Published Tests</h2>
+            <div className="divide-y divide-slate-200">
+              {tests.map((item) => (
+                <div key={item.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">
+                      {item.exam} · {item.questionCount} Qs ·{' '}
+                      <span className={item.accessMode === 'free' ? 'text-[#047857] font-semibold' : 'text-[#B45309] font-semibold'}>
+                        {item.accessMode === 'free' ? 'Free' : `Paid ₹${item.price}`}
+                      </span>
+                    </p>
+                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleEditTest(item)}
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      Edit
+                    </button>
+                    {!usingStarterData && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteTestWithPaper(item.id);
+                          await onRefreshCatalog();
+                          flash('Mock test deleted.');
+                        }}
+                        aria-label={`Delete ${item.title}`}
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: Students, Enrollments & Inquiries */}
+      {tab === 'students' && (
+        <div className="space-y-6">
+          <section className="bg-white border border-slate-200 rounded-xl p-6">
+            <h2 className="text-lg font-bold text-slate-900 mb-4">Paid Enrollment Requests</h2>
+            {enrollments.length === 0 ? (
+              <p className="text-sm text-slate-500">No enrollment requests yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-200">
+                {enrollments.map((enr) => (
+                  <div key={enr.id} className="py-4 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {enr.userName} · <span className="text-[#1D4ED8]">{enr.planName}</span>
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {enr.userEmail} · Phone: {enr.phone} · Exam: {enr.exam} · ₹{enr.amount}
+                        {enr.paymentRef ? ` · Ref: ${enr.paymentRef}` : ''}
+                      </p>
+                      {enr.note && <p className="text-xs text-slate-600 mt-1">{enr.note}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {enr.status === 'pending' ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await approveEnrollment(enr, true);
+                              await loadAdminRecords();
+                              flash(`Approved ${enr.userName} and unlocked Paid Pro access.`);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-emerald-800 rounded-lg"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Approve & Unlock
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await approveEnrollment(enr, false);
+                              await loadAdminRecords();
+                              flash(`Marked request rejected.`);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Reject
+                          </button>
+                        </>
+                      ) : (
+                        <span
+                          className={`text-xs font-semibold ${
+                            enr.status === 'approved' ? 'text-[#047857]' : 'text-red-700'
+                          }`}
+                        >
+                          {enr.status === 'approved' ? 'Approved' : 'Rejected'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="bg-white border border-slate-200 rounded-xl p-6">
+            <h2 className="text-lg font-bold text-slate-900 mb-4">Registered Students</h2>
+            {students.length === 0 ? (
+              <p className="text-sm text-slate-500">No students registered yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs text-slate-500">
+                      <th className="py-2 pr-4 font-medium">Student</th>
+                      <th className="py-2 px-3 font-medium">Exam</th>
+                      <th className="py-2 px-3 font-medium">Access Mode</th>
+                      <th className="py-2 pl-3 font-medium text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {students.map((st) => (
+                      <tr key={st.uid}>
+                        <td className="py-3 pr-4">
+                          <p className="font-medium text-slate-900">{st.displayName}</p>
+                          <p className="text-xs text-slate-500">{st.email}</p>
+                        </td>
+                        <td className="py-3 px-3 text-slate-600">{st.targetExam}</td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`text-xs font-semibold ${
+                              st.role === 'admin' || st.hasProAccess
+                                ? 'text-[#047857]'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            {st.role === 'admin'
+                              ? 'Teacher Admin'
+                              : st.hasProAccess
+                              ? st.planLabel || 'Paid Pro Active'
+                              : 'Free Learner'}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          {st.role !== 'admin' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await setStudentProAccess(
+                                  st.uid,
+                                  !st.hasProAccess,
+                                  !st.hasProAccess ? 'All-Access Pro Pass' : 'Free Learner'
+                                );
+                                await loadAdminRecords();
+                                flash('Student access updated.');
+                              }}
+                              className="px-3 py-1.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                            >
+                              {st.hasProAccess ? 'Revoke Pro' : 'Grant Pro Access'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="bg-white border border-slate-200 rounded-xl p-6">
+            <h2 className="text-lg font-bold text-slate-900 mb-4">Callback & Demo Inquiries</h2>
+            {inquiries.length === 0 ? (
+              <p className="text-sm text-slate-500">No inquiries yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-200">
+                {inquiries.map((inq) => (
+                  <div key={inq.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {inq.name} · {inq.phone} · {inq.exam}
+                      </p>
+                      <p className="text-xs text-slate-600">{inq.message || 'Requested demo class callback'}</p>
+                    </div>
+                    {inq.status === 'new' ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await markInquiryContacted(inq.id);
+                          await loadAdminRecords();
+                          flash('Marked inquiry as contacted.');
+                        }}
+                        className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-[#1D4ED8]/10 hover:bg-[#1D4ED8]/15 rounded-lg"
+                      >
+                        Mark Contacted
+                      </button>
+                    ) : (
+                      <span className="text-xs font-semibold text-[#047857]">Contacted</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

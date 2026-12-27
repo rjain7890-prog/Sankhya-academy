@@ -1,0 +1,6 @@
+{
+  "name": "Sankhya Academy",
+  "description": "Online Maths and Reasoning coaching platform for UPSC CDS, NDA, SSC, Banking, and Railway exams with live classes, study notes, and timed mock tests in free and paid modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,484 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerified()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'rjain7890@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdminEmail()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function hasProAccess() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.hasProAccess == true;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 400
+        && (val.size() == 0 || val.matches('^https://.*') || val.matches('^http://.*'));
+    }
+
+    function isValidExam(val) {
+      return val in ['CDS', 'NDA', 'SSC', 'Banking', 'Railway', 'Other'];
+    }
+
+    function isValidAccessMode(val) {
+      return val in ['free', 'paid'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'targetExam',
+          'phone', 'hasProAccess', 'planLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'targetExam',
+          'phone', 'hasProAccess', 'planLabel', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 100)
+        && isValidString(data.email, 3, 150)
+        && data.role in ['student', 'admin']
+        && data.targetExam in ['CDS', 'NDA', 'SSC', 'Banking', 'Railway', 'All']
+        && isValidString(data.phone, 0, 20)
+        && data.hasProAccess is bool
+        && isValidString(data.planLabel, 0, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'exam', 'subject', 'accessMode', 'price',
+          'classType', 'scheduleText', 'durationMins', 'topic',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'exam', 'subject', 'accessMode', 'price',
+          'classType', 'scheduleText', 'durationMins', 'topic',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 2, 120)
+        && isValidString(data.description, 0, 600)
+        && isValidExam(data.exam)
+        && data.subject in ['Maths', 'Reasoning', 'Both']
+        && isValidAccessMode(data.accessMode)
+        && data.price is number && data.price >= 0 && data.price <= 50000
+        && data.classType in ['live', 'recorded']
+        && isValidString(data.scheduleText, 1, 80)
+        && data.durationMins is number && data.durationMins >= 10 && data.durationMins <= 300
+        && isValidString(data.topic, 1, 80)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassLink(data) {
+      return data.keys().hasAll(['classId', 'accessMode', 'meetingUrl', 'recordingUrl', 'updatedAt'])
+        && data.keys().hasOnly(['classId', 'accessMode', 'meetingUrl', 'recordingUrl', 'updatedAt'])
+        && isValidId(data.classId)
+        && isValidAccessMode(data.accessMode)
+        && isValidOptionalUrl(data.meetingUrl)
+        && isValidOptionalUrl(data.recordingUrl)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll([
+          'title', 'summary', 'exam', 'subject', 'topic', 'accessMode',
+          'price', 'pages', 'readMins', 'language',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'summary', 'exam', 'subject', 'topic', 'accessMode',
+          'price', 'pages', 'readMins', 'language',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 2, 120)
+        && isValidString(data.summary, 0, 400)
+        && isValidExam(data.exam)
+        && data.subject in ['Maths', 'Reasoning']
+        && isValidString(data.topic, 1, 80)
+        && isValidAccessMode(data.accessMode)
+        && data.price is number && data.price >= 0 && data.price <= 50000
+        && data.pages is number && data.pages >= 1 && data.pages <= 500
+        && data.readMins is number && data.readMins >= 1 && data.readMins <= 180
+        && data.language in ['Bilingual', 'English', 'Hindi']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNoteContent(data) {
+      return data.keys().hasAll(['noteId', 'accessMode', 'bodyText', 'downloadUrl', 'updatedAt'])
+        && data.keys().hasOnly(['noteId', 'accessMode', 'bodyText', 'downloadUrl', 'updatedAt'])
+        && isValidId(data.noteId)
+        && isValidAccessMode(data.accessMode)
+        && isValidString(data.bodyText, 1, 15000)
+        && isValidOptionalUrl(data.downloadUrl)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTest(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'exam', 'subject', 'accessMode', 'price',
+          'durationMins', 'totalMarks', 'negativeMark', 'questionCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'exam', 'subject', 'accessMode', 'price',
+          'durationMins', 'totalMarks', 'negativeMark', 'questionCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 2, 120)
+        && isValidString(data.description, 0, 400)
+        && isValidExam(data.exam)
+        && data.subject in ['Maths', 'Reasoning', 'Full Mock']
+        && isValidAccessMode(data.accessMode)
+        && data.price is number && data.price >= 0 && data.price <= 50000
+        && data.durationMins is number && data.durationMins >= 5 && data.durationMins <= 180
+        && data.totalMarks is number && data.totalMarks >= 1 && data.totalMarks <= 500
+        && data.negativeMark is number && data.negativeMark >= 0 && data.negativeMark <= 2
+        && data.questionCount is number && data.questionCount >= 1 && data.questionCount <= 200
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTestPaper(data) {
+      return data.keys().hasAll(['testId', 'accessMode', 'questions', 'updatedAt'])
+        && data.keys().hasOnly(['testId', 'accessMode', 'questions', 'updatedAt'])
+        && isValidId(data.testId)
+        && isValidAccessMode(data.accessMode)
+        && data.questions is list
+        && data.questions.size() >= 1
+        && data.questions.size() <= 60
+        && data.questions[0] is map
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTestAttempt(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'testId', 'testTitle', 'exam', 'subject',
+          'score', 'totalMarks', 'correctCount', 'wrongCount', 'skippedCount',
+          'accuracy', 'timeTakenSecs', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'testId', 'testTitle', 'exam', 'subject',
+          'score', 'totalMarks', 'correctCount', 'wrongCount', 'skippedCount',
+          'accuracy', 'timeTakenSecs', 'status', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && isValidString(data.userName, 1, 100)
+        && isValidId(data.testId)
+        && isValidString(data.testTitle, 2, 120)
+        && isValidString(data.exam, 2, 30)
+        && isValidString(data.subject, 2, 30)
+        && data.score is number && data.score >= -200 && data.score <= 500
+        && data.totalMarks is number && data.totalMarks >= 1 && data.totalMarks <= 500
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 200
+        && data.wrongCount is number && data.wrongCount >= 0 && data.wrongCount <= 200
+        && data.skippedCount is number && data.skippedCount >= 0 && data.skippedCount <= 200
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.timeTakenSecs is number && data.timeTakenSecs >= 0 && data.timeTakenSecs <= 14400
+        && data.status == 'completed'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEnrollment(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'userEmail', 'phone', 'planName', 'amount',
+          'exam', 'paymentRef', 'status', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'userEmail', 'phone', 'planName', 'amount',
+          'exam', 'paymentRef', 'status', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isValidString(data.userName, 1, 100)
+        && isValidString(data.userEmail, 3, 150)
+        && isValidString(data.phone, 8, 20)
+        && isValidString(data.planName, 2, 80)
+        && data.amount is number && data.amount >= 0 && data.amount <= 50000
+        && isValidString(data.exam, 2, 40)
+        && isValidString(data.paymentRef, 0, 80)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isValidString(data.note, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['userId', 'name', 'phone', 'exam', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'name', 'phone', 'exam', 'message', 'status', 'createdAt'])
+        && isValidId(data.userId)
+        && isValidString(data.name, 2, 100)
+        && isValidString(data.phone, 8, 20)
+        && isValidExam(data.exam)
+        && isValidString(data.message, 0, 500)
+        && data.status in ['new', 'contacted']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerified() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().role == 'student' && incoming().hasProAccess == false)
+          || isBootstrappedAdminEmail()
+        );
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'hasProAccess', 'planLabel', 'displayName', 'targetExam', 'phone', 'updatedAt']))
+          || (
+            request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().hasProAccess == existing().hasProAccess
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'targetExam', 'phone', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow get: if isValidId(classId);
+      allow list: if true;
+      allow create: if isValidId(classId)
+        && isAdmin()
+        && isValidClass(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(classId)
+        && isAdmin()
+        && isValidClass(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'exam', 'subject', 'accessMode', 'price',
+          'classType', 'scheduleText', 'durationMins', 'topic', 'updatedAt'
+        ]);
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    match /classLinks/{classId} {
+      allow get: if isValidId(classId) && (
+        existing().accessMode == 'free'
+        || (isSignedIn() && (isAdmin() || hasProAccess()))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(classId)
+        && isAdmin()
+        && isValidClassLink(incoming())
+        && incoming().classId == classId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(classId)
+        && isAdmin()
+        && isValidClassLink(incoming())
+        && incoming().classId == existing().classId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accessMode', 'meetingUrl', 'recordingUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    match /notes/{noteId} {
+      allow get: if isValidId(noteId);
+      allow list: if true;
+      allow create: if isValidId(noteId)
+        && isAdmin()
+        && isValidNote(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(noteId)
+        && isAdmin()
+        && isValidNote(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'summary', 'exam', 'subject', 'topic', 'accessMode',
+          'price', 'pages', 'readMins', 'language', 'updatedAt'
+        ]);
+      allow delete: if isValidId(noteId) && isAdmin();
+    }
+
+    match /noteContents/{noteId} {
+      allow get: if isValidId(noteId) && (
+        existing().accessMode == 'free'
+        || (isSignedIn() && (isAdmin() || hasProAccess()))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(noteId)
+        && isAdmin()
+        && isValidNoteContent(incoming())
+        && incoming().noteId == noteId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(noteId)
+        && isAdmin()
+        && isValidNoteContent(incoming())
+        && incoming().noteId == existing().noteId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accessMode', 'bodyText', 'downloadUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(noteId) && isAdmin();
+    }
+
+    match /tests/{testId} {
+      allow get: if isValidId(testId);
+      allow list: if true;
+      allow create: if isValidId(testId)
+        && isAdmin()
+        && isValidTest(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(testId)
+        && isAdmin()
+        && isValidTest(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'exam', 'subject', 'accessMode', 'price',
+          'durationMins', 'totalMarks', 'negativeMark', 'questionCount', 'updatedAt'
+        ]);
+      allow delete: if isValidId(testId) && isAdmin();
+    }
+
+    match /testPapers/{testId} {
+      allow get: if isValidId(testId) && (
+        existing().accessMode == 'free'
+        || (isSignedIn() && (isAdmin() || hasProAccess()))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(testId)
+        && isAdmin()
+        && isValidTestPaper(incoming())
+        && incoming().testId == testId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(testId)
+        && isAdmin()
+        && isValidTestPaper(incoming())
+        && incoming().testId == existing().testId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accessMode', 'questions', 'updatedAt'
+        ]);
+      allow delete: if isValidId(testId) && isAdmin();
+    }
+
+    match /testAttempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(attemptId)
+        && isVerified()
+        && isValidTestAttempt(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'completed'
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(attemptId) && isAdmin();
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow get: if isValidId(enrollmentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(enrollmentId)
+        && isVerified()
+        && isValidEnrollment(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(enrollmentId)
+        && isAdmin()
+        && isValidEnrollment(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']);
+      allow delete: if isValidId(enrollmentId) && isAdmin();
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId)
+        && isVerified()
+        && isValidInquiry(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(inquiryId)
+        && isAdmin()
+        && isValidInquiry(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+  }
+}

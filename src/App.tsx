@@ -1,0 +1,272 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ClassesView } from './components/ClassesView';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { HomeView } from './components/HomeView';
+import { Navbar } from './components/Navbar';
+import { NotesView } from './components/NotesView';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { StudentDashboard } from './components/StudentDashboard';
+import { TeacherPanel } from './components/TeacherPanel';
+import { TestsView } from './components/TestsView';
+import { UpgradeModal } from './components/UpgradeModal';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import {
+  STARTER_CLASSES,
+  STARTER_NOTES,
+  STARTER_TESTS,
+} from './data/starterContent';
+import { fetchClasses, fetchNotes, fetchTests } from './lib/firestoreApi';
+import type {
+  AppRoute,
+  ClassItem,
+  ExamCategory,
+  MockTest,
+  StudyNote,
+} from './types/models';
+
+const FALLBACK_CLASSES: ClassItem[] = STARTER_CLASSES.map((b) => ({
+  ...b.meta,
+  createdBy: 'starter',
+}));
+
+const FALLBACK_NOTES: StudyNote[] = STARTER_NOTES.map((b) => ({
+  ...b.meta,
+  createdBy: 'starter',
+}));
+
+const FALLBACK_TESTS: MockTest[] = STARTER_TESTS.map((b) => ({
+  ...b.meta,
+  createdBy: 'starter',
+}));
+
+function AppShell() {
+  const { user, authReady, isAdmin, authError, clearAuthError, signInWithGoogle } = useAuth();
+  const [route, setRoute] = useState<AppRoute>('home');
+  const [examFilter, setExamFilter] = useState<ExamCategory | 'All'>('All');
+
+  const [classes, setClasses] = useState<ClassItem[]>(FALLBACK_CLASSES);
+  const [notes, setNotes] = useState<StudyNote[]>(FALLBACK_NOTES);
+  const [tests, setTests] = useState<MockTest[]>(FALLBACK_TESTS);
+  const [usingStarterData, setUsingStarterData] = useState(true);
+  const [attemptRefreshKey, setAttemptRefreshKey] = useState(0);
+
+  const [upgradeModal, setUpgradeModal] = useState<{
+    planName: string;
+    amount: number;
+    exam?: ExamCategory;
+  } | null>(null);
+
+  const loadCatalog = useCallback(async () => {
+    try {
+      const [cls, nts, tst] = await Promise.all([
+        fetchClasses(),
+        fetchNotes(),
+        fetchTests(),
+      ]);
+      const hasLiveDocs = cls.length > 0 || nts.length > 0 || tst.length > 0;
+      if (hasLiveDocs) {
+        setClasses(cls);
+        setNotes(nts);
+        setTests(tst);
+        setUsingStarterData(false);
+      } else {
+        setClasses(FALLBACK_CLASSES);
+        setNotes(FALLBACK_NOTES);
+        setTests(FALLBACK_TESTS);
+        setUsingStarterData(true);
+      }
+    } catch {
+      setClasses(FALLBACK_CLASSES);
+      setNotes(FALLBACK_NOTES);
+      setTests(FALLBACK_TESTS);
+      setUsingStarterData(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
+
+  const handleNavigate = (nextRoute: AppRoute, exam?: ExamCategory | 'All') => {
+    if (exam) setExamFilter(exam);
+    else if (nextRoute === 'home') setExamFilter('All');
+    setRoute(nextRoute);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+      <Navbar route={route} onNavigate={(r) => handleNavigate(r, 'All')} />
+
+      {authError && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={clearAuthError}
+              className="text-xs font-semibold underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1">
+        {route === 'home' && (
+          <HomeView
+            classes={classes}
+            notes={notes}
+            tests={tests}
+            onNavigate={handleNavigate}
+            onOpenClass={(cls) => handleNavigate('classes', cls.exam)}
+            onOpenNote={(note) => handleNavigate('notes', note.exam)}
+            onOpenTest={(t) => handleNavigate('tests', t.exam)}
+            onOpenUpgrade={(planName, amount, exam) =>
+              setUpgradeModal({ planName, amount, exam })
+            }
+          />
+        )}
+
+        {route === 'classes' && (
+          <ClassesView
+            key={`classes-${examFilter}`}
+            classes={classes}
+            initialExam={examFilter}
+            usingStarterData={usingStarterData}
+            onOpenUpgrade={(planName, amount, exam) =>
+              setUpgradeModal({ planName, amount, exam })
+            }
+          />
+        )}
+
+        {route === 'notes' && (
+          <NotesView
+            key={`notes-${examFilter}`}
+            notes={notes}
+            initialExam={examFilter}
+            usingStarterData={usingStarterData}
+            onOpenUpgrade={(planName, amount, exam) =>
+              setUpgradeModal({ planName, amount, exam })
+            }
+          />
+        )}
+
+        {route === 'tests' && (
+          <TestsView
+            key={`tests-${examFilter}`}
+            tests={tests}
+            initialExam={examFilter}
+            usingStarterData={usingStarterData}
+            onAttemptSaved={() => setAttemptRefreshKey((k) => k + 1)}
+            onOpenUpgrade={(planName, amount, exam) =>
+              setUpgradeModal({ planName, amount, exam })
+            }
+          />
+        )}
+
+        {route === 'dashboard' && (
+          <>
+            {!authReady ? (
+              <div className="max-w-7xl mx-auto px-4 py-16 text-sm text-slate-500">
+                Loading account...
+              </div>
+            ) : !user ? (
+              <div className="max-w-md mx-auto px-4 py-20 text-center space-y-4">
+                <h1 className="text-2xl font-bold text-slate-900">Sign in to your account</h1>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Students can track mock test scores and unlock paid batches. Teachers can sign in to publish live classes, notes, and tests.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  className="px-6 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors"
+                >
+                  Sign In with Google
+                </button>
+              </div>
+            ) : isAdmin ? (
+              <TeacherPanel
+                classes={classes}
+                notes={notes}
+                tests={tests}
+                usingStarterData={usingStarterData}
+                onRefreshCatalog={loadCatalog}
+              />
+            ) : (
+              <StudentDashboard
+                onNavigate={handleNavigate}
+                attemptRefreshKey={attemptRefreshKey}
+                onOpenUpgrade={(planName, amount) =>
+                  setUpgradeModal({ planName, amount })
+                }
+              />
+            )}
+          </>
+        )}
+      </main>
+
+      <footer className="bg-white border-t border-slate-200 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.png"
+              alt="Sankhya Academy logo"
+              className="w-9 h-9 rounded-lg object-cover shrink-0"
+            />
+            <div>
+              <p className="font-display text-base font-bold text-[#0B2C59]">Sankhya Academy</p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Maths & Reasoning coaching for UPSC CDS, NDA, SSC, Banking & Railway exams.
+              </p>
+            </div>
+          </div>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">
+            <button type="button" onClick={() => handleNavigate('home')} className="hover:text-slate-900">
+              Home
+            </button>
+            <button type="button" onClick={() => handleNavigate('classes')} className="hover:text-slate-900">
+              Classes
+            </button>
+            <button type="button" onClick={() => handleNavigate('notes')} className="hover:text-slate-900">
+              Notes
+            </button>
+            <button type="button" onClick={() => handleNavigate('tests')} className="hover:text-slate-900">
+              Tests
+            </button>
+            <button type="button" onClick={() => handleNavigate('dashboard')} className="hover:text-slate-900">
+              Dashboard
+            </button>
+            <PWAInstallButton />
+          </nav>
+          <p className="text-xs text-slate-400">
+            © {new Date().getFullYear()} Sankhya Academy
+          </p>
+        </div>
+      </footer>
+
+      <OfflineIndicator />
+
+      {upgradeModal && (
+        <UpgradeModal
+          planName={upgradeModal.planName}
+          amount={upgradeModal.amount}
+          defaultExam={upgradeModal.exam}
+          onClose={() => setUpgradeModal(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}

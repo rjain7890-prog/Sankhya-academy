@@ -414,9 +414,10 @@ export async function saveNoteWithContent(
     pdfSizeBytes?: number;
     pdfChunkCount?: number;
   },
-  existingId?: string
+  existingId?: string,
+  forcedId?: string
 ): Promise<string> {
-  const id = existingId || makeSlugId('note');
+  const id = existingId || forcedId || makeSlugId('note');
   const pdfFileName = clip(content.pdfFileName || '', 180);
   const pdfSizeBytes = Math.max(0, Math.min(5 * 1024 * 1024, Math.round(Number(content.pdfSizeBytes) || 0)));
   const pdfChunkCount = Math.max(0, Math.min(25, Math.round(Number(content.pdfChunkCount) || 0)));

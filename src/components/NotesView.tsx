@@ -1,9 +1,9 @@
-import { BookOpen, Download, ExternalLink, Eye, FileText, Loader2, Lock, Printer, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Download, ExternalLink, Eye, FileText, Loader2, Lock, Printer, Search, Share2, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { STARTER_NOTES } from '../data/starterContent';
 import { fetchNoteContent } from '../lib/firestoreApi';
-import { downloadNotePdfBlob, formatFileSize } from '../lib/pdfStorage';
+import { downloadNotePdfBytes, formatFileSize } from '../lib/pdfStorage';
 import {
   EXAM_OPTIONS,
   type AccessMode,
@@ -11,6 +11,10 @@ import {
   type NoteContent,
   type StudyNote,
 } from '../types/models';
+
+const PdfCanvasViewer = lazy(() =>
+  import('./PdfCanvasViewer').then((m) => ({ default: m.PdfCanvasViewer }))
+);
 
 interface NotesViewProps {
   notes: StudyNote[];
@@ -33,6 +37,7 @@ export function NotesView({
   const [content, setContent] = useState<NoteContent | null>(null);
   const [loadingContent, setLoadingContent] = useState(false);
 
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [loadingPdf, setLoadingPdf] = useState(false);
@@ -44,27 +49,47 @@ export function NotesView({
     };
   }, [pdfUrl]);
 
-  const closeReader = () => {
+  const resetPdfState = () => {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     setPdfUrl(null);
+    setPdfBytes(null);
     setShowPdfPreview(false);
     setPdfError('');
+  };
+
+  const closeReader = () => {
+    resetPdfState();
     setActiveNote(null);
     setContent(null);
   };
 
-  const ensurePdfBlobUrl = async (): Promise<string | null> => {
-    if (!activeNote) return null;
-    if (pdfUrl) return pdfUrl;
+  const ensurePdfLoaded = async (): Promise<{ bytes: Uint8Array; url: string; blob: Blob } | null> => {
+    if (!activeNote || !content) return null;
+    if (pdfBytes && pdfUrl) {
+      const buffer = pdfBytes.buffer.slice(pdfBytes.byteOffset, pdfBytes.byteOffset + pdfBytes.byteLength) as ArrayBuffer;
+      return { bytes: pdfBytes, url: pdfUrl, blob: new Blob([buffer], { type: 'application/pdf' }) };
+    }
     setLoadingPdf(true);
     setPdfError('');
     try {
-      const blob = await downloadNotePdfBlob(activeNote.id);
+      const bytes = await downloadNotePdfBytes(
+        activeNote.id,
+        activeNote.accessMode,
+        content.pdfChunkCount
+      );
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const blob = new Blob([buffer], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
+      setPdfBytes(bytes);
       setPdfUrl(url);
-      return url;
-    } catch {
-      setPdfError('Could not load the PDF file. Please try again.');
+      return { bytes, url, blob };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.toLowerCase().includes('not found')) {
+        setPdfError('PDF file database mein nahi mili. Teacher se dobara upload karne ko kahein.');
+      } else {
+        setPdfError('Could not load the PDF file. Please check your internet connection and try again.');
+      }
       return null;
     } finally {
       setLoadingPdf(false);
@@ -76,19 +101,38 @@ export function NotesView({
       setShowPdfPreview(false);
       return;
     }
-    const url = await ensurePdfBlobUrl();
-    if (url) setShowPdfPreview(true);
+    const loaded = await ensurePdfLoaded();
+    if (loaded) setShowPdfPreview(true);
   };
 
   const handleDownloadPdf = async () => {
-    const url = await ensurePdfBlobUrl();
-    if (!url || !content) return;
+    const loaded = await ensurePdfLoaded();
+    if (!loaded || !content) return;
+    const fileName = content.pdfFileName || `${activeNote?.title || 'study-note'}.pdf`;
     const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = content.pdfFileName || `${activeNote?.title || 'study-note'}.pdf`;
+    anchor.href = loaded.url;
+    anchor.download = fileName;
+    anchor.rel = 'noopener';
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
+  };
+
+  const handleShareSavePdf = async () => {
+    const loaded = await ensurePdfLoaded();
+    if (!loaded || !content) return;
+    const fileName = content.pdfFileName || `${activeNote?.title || 'study-note'}.pdf`;
+    try {
+      const file = new File([loaded.blob], fileName, { type: 'application/pdf' });
+      if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({ files: [file], title: activeNote?.title || fileName });
+        return;
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+    }
+    // Fallback to normal anchor download
+    await handleDownloadPdf();
   };
 
   const filtered = useMemo(() => {
@@ -110,10 +154,7 @@ export function NotesView({
       onOpenUpgrade(note.title, note.price || 399, note.exam);
       return;
     }
-    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-    setPdfUrl(null);
-    setShowPdfPreview(false);
-    setPdfError('');
+    resetPdfState();
     setActiveNote(note);
     setContent(null);
     setLoadingContent(true);
@@ -344,6 +385,17 @@ export function NotesView({
                             {loadingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                             Download PDF
                           </button>
+                          {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                            <button
+                              type="button"
+                              disabled={loadingPdf}
+                              onClick={() => void handleShareSavePdf()}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#047857] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60 rounded-lg transition-colors"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                              Save / Share
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -353,17 +405,17 @@ export function NotesView({
                         </p>
                       )}
 
-                      {showPdfPreview && pdfUrl && (
-                        <div className="space-y-2">
-                          <iframe
-                            src={pdfUrl}
-                            title={content.pdfFileName || activeNote.title}
-                            className="w-full h-[460px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white"
-                          />
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            If the PDF preview looks blank on your phone, tap <strong>Download PDF</strong> above to open it directly.
-                          </p>
-                        </div>
+                      {showPdfPreview && pdfBytes && (
+                        <Suspense
+                          fallback={
+                            <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              Loading PDF viewer...
+                            </div>
+                          }
+                        >
+                          <PdfCanvasViewer bytes={pdfBytes} fileName={content.pdfFileName || activeNote.title} />
+                        </Suspense>
                       )}
                     </div>
                   )}

@@ -1,10 +1,11 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
-  orderBy,
   query,
   serverTimestamp,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import type { AccessMode } from '../types/models';
@@ -104,11 +105,14 @@ export async function uploadNotePdfChunks(
   noteId: string,
   accessMode: AccessMode,
   chunks: string[],
-  onProgress?: (current: number, total: number) => void
+  onProgress?: (current: number, total: number) => void,
+  isReplacingExisting = true
 ): Promise<void> {
   const path = `noteContents/${noteId}/pdfChunks`;
   try {
-    await deleteNotePdfChunks(noteId);
+    if (isReplacingExisting) {
+      await deleteNotePdfChunks(noteId);
+    }
     // Write chunks in small batches so each request stays well under payload limits
     const batchSize = 2;
     for (let i = 0; i < chunks.length; i += batchSize) {
@@ -158,24 +162,67 @@ export async function syncNotePdfChunksAccessMode(
   }
 }
 
-export async function downloadNotePdfBlob(noteId: string): Promise<Blob> {
+export async function downloadNotePdfBytes(
+  noteId: string,
+  accessMode: AccessMode,
+  chunkCount?: number
+): Promise<Uint8Array> {
   const path = `noteContents/${noteId}/pdfChunks`;
   try {
-    const q = query(collection(db, 'noteContents', noteId, 'pdfChunks'), orderBy('index', 'asc'));
-    const snap = await getDocs(q);
-    if (snap.empty) {
-      throw new Error('PDF file not found.');
+    let chunkTexts: string[] = [];
+
+    // Primary path: direct getDoc per deterministic chunk ID (avoids list rule mismatch & composite index)
+    if (chunkCount && chunkCount > 0) {
+      const count = Math.min(chunkCount, MAX_PDF_CHUNKS);
+      const reads = await Promise.all(
+        Array.from({ length: count }, (_, idx) =>
+          getDoc(doc(db, 'noteContents', noteId, 'pdfChunks', `chunk-${idx}`))
+        )
+      );
+      const missing = reads.some((snap) => !snap.exists());
+      if (!missing) {
+        chunkTexts = reads.map((snap) => String(snap.data()?.data || ''));
+      }
     }
-    const base64 = snap.docs
-      .map((d) => String(d.data().data || ''))
-      .join('');
-    const bytes = base64ToUint8Array(base64);
-    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-    return new Blob([buffer], { type: 'application/pdf' });
+
+    // Fallback path: query explicitly scoped by accessMode (satisfies Firestore security rules) and sort in JS
+    if (chunkTexts.length === 0) {
+      const q = query(
+        collection(db, 'noteContents', noteId, 'pdfChunks'),
+        where('accessMode', '==', accessMode)
+      );
+      const snap = await getDocs(q);
+      if (snap.empty) {
+        throw new Error('PDF file not found.');
+      }
+      chunkTexts = snap.docs
+        .map((d) => ({
+          index: Number(d.data().index ?? 0),
+          data: String(d.data().data || ''),
+        }))
+        .sort((a, b) => a.index - b.index)
+        .map((item) => item.data);
+    }
+
+    const base64 = chunkTexts.join('');
+    if (!base64) {
+      throw new Error('PDF file is empty.');
+    }
+    return base64ToUint8Array(base64);
   } catch (err) {
-    if (err instanceof Error && err.message === 'PDF file not found.') {
+    if (err instanceof Error && (err.message === 'PDF file not found.' || err.message === 'PDF file is empty.')) {
       throw err;
     }
-    handleFirestoreError(err, OperationType.LIST, path);
+    handleFirestoreError(err, OperationType.GET, path);
   }
+}
+
+export async function downloadNotePdfBlob(
+  noteId: string,
+  accessMode: AccessMode,
+  chunkCount?: number
+): Promise<Blob> {
+  const bytes = await downloadNotePdfBytes(noteId, accessMode, chunkCount);
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  return new Blob([buffer], { type: 'application/pdf' });
 }

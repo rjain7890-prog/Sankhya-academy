@@ -332,6 +332,10 @@ export function TeacherPanel({
   const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (noteMode === 'paid' && (!Number.isFinite(notePrice) || notePrice < 1)) {
+      flash('Paid note ke liye kam se kam ₹1 price enter karein.', true);
+      return;
+    }
     const hasPdfAfterSave =
       Boolean(notePdfFile) || (!removeExistingPdf && existingPdfChunks > 0) || Boolean(noteDownloadUrl.trim());
     if (!noteBody.trim() && !hasPdfAfterSave) {
@@ -341,21 +345,35 @@ export function TeacherPanel({
     setSavingNote(true);
     setPdfUploadProgress('');
     try {
+      const targetNoteId =
+        editingNoteId ||
+        `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`.replace(
+          /[^a-zA-Z0-9_-]/g,
+          ''
+        );
       let pdfFileName = removeExistingPdf ? '' : existingPdfName;
       let pdfSizeBytes = removeExistingPdf ? 0 : existingPdfSize;
       let pdfChunkCount = removeExistingPdf ? 0 : existingPdfChunks;
-      let preparedChunks: string[] | null = null;
 
       if (notePdfFile) {
         setPdfUploadProgress('Preparing PDF...');
         const prepared = await fileToPdfChunks(notePdfFile);
+        setPdfUploadProgress(`Uploading PDF (0/${prepared.chunks.length})...`);
+        await uploadNotePdfChunks(
+          targetNoteId,
+          noteMode,
+          prepared.chunks,
+          (cur, total) => {
+            setPdfUploadProgress(`Uploading PDF (${cur}/${total})...`);
+          },
+          Boolean(editingNoteId)
+        );
         pdfFileName = prepared.fileName;
         pdfSizeBytes = prepared.sizeBytes;
         pdfChunkCount = prepared.chunks.length;
-        preparedChunks = prepared.chunks;
       }
 
-      const savedId = await saveNoteWithContent(
+      await saveNoteWithContent(
         user.uid,
         {
           title: noteTitle,
@@ -364,7 +382,7 @@ export function TeacherPanel({
           subject: noteSubject,
           topic: noteTopic || 'General',
           accessMode: noteMode,
-          price: noteMode === 'free' ? 0 : notePrice,
+          price: noteMode === 'free' ? 0 : Math.round(notePrice),
           pages: notePages,
           readMins: noteReadMins,
           language: noteLang,
@@ -376,21 +394,17 @@ export function TeacherPanel({
           pdfSizeBytes,
           pdfChunkCount,
         },
-        editingNoteId
+        editingNoteId,
+        targetNoteId
       );
 
-      if (preparedChunks) {
-        setPdfUploadProgress(`Uploading PDF (0/${preparedChunks.length})...`);
-        await uploadNotePdfChunks(savedId, noteMode, preparedChunks, (cur, total) => {
-          setPdfUploadProgress(`Uploading PDF (${cur}/${total})...`);
-        });
-      } else if (removeExistingPdf && editingNoteId) {
+      if (!notePdfFile && removeExistingPdf && editingNoteId) {
         await deleteNotePdfChunks(editingNoteId);
       }
 
       resetNoteForm();
       await onRefreshCatalog();
-      flash(preparedChunks ? 'Study note & PDF uploaded successfully.' : 'Study note saved successfully.');
+      flash(notePdfFile ? 'Study note & PDF uploaded successfully.' : 'Study note saved successfully.');
     } catch {
       flash('Could not save study note or upload PDF. Please try again.', true);
     } finally {
@@ -817,34 +831,73 @@ export function TeacherPanel({
                 <option value="Reasoning">Reasoning</option>
               </select>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <select
-                value={noteMode}
-                onChange={(e) => setNoteMode(e.target.value as AccessMode)}
-                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
-              >
-                <option value="free">Free</option>
-                <option value="paid">Paid</option>
-              </select>
-              <input
-                type="number"
-                min={0}
-                disabled={noteMode === 'free'}
-                value={notePrice}
-                onChange={(e) => setNotePrice(Number(e.target.value))}
-                placeholder="Price ₹"
-                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-400 dark:disabled:text-slate-500"
-              />
-              <select
-                value={noteLang}
-                onChange={(e) => setNoteLang(e.target.value as LanguageMode)}
-                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
-              >
-                <option value="Bilingual">Bilingual</option>
-                <option value="English">English</option>
-                <option value="Hindi">Hindi</option>
-              </select>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" htmlFor="note-access-mode">
+                  Access Mode
+                </label>
+                <select
+                  id="note-access-mode"
+                  value={noteMode}
+                  onChange={(e) => {
+                    const next = e.target.value as AccessMode;
+                    setNoteMode(next);
+                    if (next === 'free') setNotePrice(0);
+                  }}
+                  className="w-full px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                >
+                  <option value="free">Free</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" htmlFor="note-lang">
+                  Language
+                </label>
+                <select
+                  id="note-lang"
+                  value={noteLang}
+                  onChange={(e) => setNoteLang(e.target.value as LanguageMode)}
+                  className="w-full px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                >
+                  <option value="Bilingual">Bilingual</option>
+                  <option value="English">English</option>
+                  <option value="Hindi">Hindi</option>
+                </select>
+              </div>
             </div>
+
+            {noteMode === 'paid' && (
+              <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 rounded-lg space-y-1.5">
+                <label
+                  className="block text-xs font-semibold text-[#B45309] dark:text-amber-300"
+                  htmlFor="note-paid-price"
+                >
+                  Set Price / Amount (₹) for this Paid PDF Note *
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-700 dark:text-slate-200 pointer-events-none">
+                    ₹
+                  </span>
+                  <input
+                    id="note-paid-price"
+                    type="number"
+                    required
+                    min={1}
+                    max={50000}
+                    step="1"
+                    inputMode="numeric"
+                    value={notePrice > 0 ? notePrice : ''}
+                    onChange={(e) => setNotePrice(e.target.value === '' ? 0 : Number(e.target.value))}
+                    placeholder="Enter amount (e.g., 99, 199, 499)"
+                    className="w-full pl-8 pr-3 py-2.5 text-sm font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-amber-300 dark:border-amber-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300/90">
+                  Students will pay this exact amount via your UPI ID to unlock the PDF.
+                </p>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-3">
               <input
                 required

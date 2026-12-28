@@ -7,6 +7,7 @@ export type TestSubject = 'Maths' | 'Reasoning' | 'Full Mock';
 export type ClassType = 'live' | 'recorded';
 export type LanguageMode = 'Bilingual' | 'English' | 'Hindi';
 export type EnrollmentStatus = 'pending' | 'approved' | 'rejected';
+export type EnrollmentItemType = 'plan' | 'note' | 'class' | 'test';
 
 export interface UserProfile {
   uid: string;
@@ -138,8 +139,19 @@ export interface Enrollment {
   paymentRef: string;
   status: EnrollmentStatus;
   note: string;
+  itemType?: EnrollmentItemType;
+  itemId?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface UnlockedItem {
+  itemId: string;
+  itemType: 'note' | 'class' | 'test';
+  title: string;
+  amount: number;
+  enrollmentId: string;
+  unlockedAt?: unknown;
 }
 
 export interface Inquiry {
@@ -184,4 +196,8 @@ export function buildUpiPayUri(params: {
   const am = encodeURIComponent(Math.max(0, Number(params.amount) || 0).toFixed(2));
   const tn = encodeURIComponent((params.planName || 'Sankhya Academy Batch').trim().slice(0, 50));
   return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+}
+
+export function isItemPaid(item: { accessMode: AccessMode; price?: number }): boolean {
+  return item.accessMode === 'paid' || (Number(item.price) || 0) > 0;
 }

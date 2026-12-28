@@ -5,10 +5,11 @@ import { BookOpen, Download, ExternalLink, Eye, FileText, Loader2, Lock, Printer
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { STARTER_NOTES } from '../data/starterContent';
-import { fetchNoteContent } from '../lib/firestoreApi';
+import { fetchMyUnlockedItems, fetchNoteContent } from '../lib/firestoreApi';
 import { downloadNotePdfData, formatFileSize, sanitizePdfFileName } from '../lib/pdfStorage';
 import {
   EXAM_OPTIONS,
+  isItemPaid,
   type AccessMode,
   type ExamCategory,
   type NoteContent,
@@ -22,7 +23,12 @@ const PdfCanvasViewer = lazy(() =>
 interface NotesViewProps {
   notes: StudyNote[];
   initialExam?: ExamCategory | 'All';
-  onOpenUpgrade: (planName: string, amount: number, exam?: ExamCategory) => void;
+  onOpenUpgrade: (
+    planName: string,
+    amount: number,
+    exam?: ExamCategory,
+    item?: { type: 'note'; id: string }
+  ) => void;
   usingStarterData: boolean;
 }
 
@@ -32,7 +38,8 @@ export function NotesView({
   onOpenUpgrade,
   usingStarterData,
 }: NotesViewProps) {
-  const { hasProAccess, isAdmin } = useAuth();
+  const { user, hasProAccess, isAdmin } = useAuth();
+  const [unlockedNoteIds, setUnlockedNoteIds] = useState<Set<string>>(new Set());
   const [examFilter, setExamFilter] = useState<ExamCategory | 'All'>(initialExam);
   const [accessFilter, setAccessFilter] = useState<AccessMode | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -53,6 +60,36 @@ export function NotesView({
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     };
   }, [pdfUrl]);
+
+  useEffect(() => {
+    if (!user || !user.emailVerified || isAdmin || usingStarterData) {
+      setUnlockedNoteIds(new Set());
+      return;
+    }
+    let active = true;
+    fetchMyUnlockedItems(user.uid)
+      .then((ids) => {
+        if (active) setUnlockedNoteIds(new Set(ids));
+      })
+      .catch(() => {
+        if (active) setUnlockedNoteIds(new Set());
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isAdmin, usingStarterData]);
+
+  const isNoteUnlocked = (note: StudyNote): boolean => {
+    if (!isItemPaid(note)) return true;
+    return isAdmin || hasProAccess || unlockedNoteIds.has(note.id);
+  };
+
+  const openNotePayment = (note: StudyNote) => {
+    onOpenUpgrade(note.title, note.price || 15, note.exam, {
+      type: 'note',
+      id: note.id,
+    });
+  };
 
   const resetPdfState = () => {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
@@ -77,6 +114,11 @@ export function NotesView({
     blob: Blob;
   } | null> => {
     if (!activeNote || !content) return null;
+    if (!isNoteUnlocked(activeNote)) {
+      closeReader();
+      openNotePayment(activeNote);
+      return null;
+    }
     if (pdfBytes && pdfBase64 && pdfUrl) {
       const buffer = pdfBytes.buffer.slice(pdfBytes.byteOffset, pdfBytes.byteOffset + pdfBytes.byteLength) as ArrayBuffer;
       return {
@@ -92,7 +134,7 @@ export function NotesView({
     try {
       const { bytes, base64 } = await downloadNotePdfData(
         activeNote.id,
-        activeNote.accessMode,
+        isItemPaid(activeNote) ? 'paid' : 'free',
         content.pdfChunkCount
       );
       const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -106,6 +148,9 @@ export function NotesView({
       const msg = err instanceof Error ? err.message : '';
       if (msg.toLowerCase().includes('not found')) {
         setPdfError('PDF file database mein nahi mili. Teacher se dobara upload karne ko kahein.');
+      } else if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+        closeReader();
+        openNotePayment(activeNote);
       } else {
         setPdfError('Could not load the PDF file. Please check your internet connection and try again.');
       }
@@ -246,7 +291,9 @@ export function NotesView({
     const term = search.trim().toLowerCase();
     return notes.filter((n) => {
       if (examFilter !== 'All' && n.exam !== examFilter) return false;
-      if (accessFilter !== 'all' && n.accessMode !== accessFilter) return false;
+      const paid = isItemPaid(n);
+      if (accessFilter === 'paid' && !paid) return false;
+      if (accessFilter === 'free' && paid) return false;
       if (term) {
         const hay = `${n.title} ${n.topic} ${n.subject} ${n.exam} ${n.summary}`.toLowerCase();
         if (!hay.includes(term)) return false;
@@ -256,9 +303,8 @@ export function NotesView({
   }, [notes, examFilter, accessFilter, search]);
 
   const handleOpenNote = async (note: StudyNote) => {
-    const unlocked = note.accessMode === 'free' || hasProAccess || isAdmin;
-    if (!unlocked) {
-      onOpenUpgrade(note.title, note.price || 399, note.exam);
+    if (!isNoteUnlocked(note)) {
+      openNotePayment(note);
       return;
     }
     resetPdfState();
@@ -357,13 +403,15 @@ export function NotesView({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filtered.map((note) => {
-            const isUnlocked = note.accessMode === 'free' || hasProAccess || isAdmin;
+            const paid = isItemPaid(note);
+            const isUnlocked = isNoteUnlocked(note);
+            const displayPrice = note.price || 15;
             return (
               <article
                 key={note.id}
                 className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
               >
-                <div className="flex items-center gap-2 text-xs mb-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs mb-2">
                   <span className="text-slate-600 dark:text-slate-300 font-medium">{note.exam}</span>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
                   <span className="text-slate-500 dark:text-slate-400">{note.subject}</span>
@@ -372,43 +420,61 @@ export function NotesView({
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
                   <span
                     className={
-                      note.accessMode === 'free'
+                      !paid
                         ? 'font-semibold text-[#047857] dark:text-emerald-400'
                         : 'font-semibold text-[#B45309] dark:text-amber-400'
                     }
                   >
-                    {note.accessMode === 'free' ? 'Free' : `Paid · ₹${note.price}`}
+                    {!paid ? 'Free' : `Paid · ₹${displayPrice}`}
                   </span>
                 </div>
 
                 <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-2">{note.title}</h2>
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-5 flex-1">{note.summary}</p>
 
-                <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 gap-4">
+                {paid && isAdmin && (
+                  <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg px-2.5 py-1.5 mb-3">
+                    Students ke liye locked hai (₹{displayPrice} payment ke baad hi khulega). Teacher login se aapko direct access hai.
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                     {note.pages} pages · {note.readMins} min read
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleOpenNote(note)}
-                    className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                      isUnlocked
-                        ? 'bg-[#1D4ED8] text-white hover:bg-[#0F2A56] dark:hover:bg-blue-500'
-                        : 'bg-slate-900 dark:bg-amber-600 text-white hover:bg-[#B45309] dark:hover:bg-amber-500'
-                    }`}
-                  >
-                    {isUnlocked ? (
-                      <>
-                        <BookOpen className="w-3.5 h-3.5" />
-                        Read Notes
-                      </>
-                    ) : (
-                      <>
+                  <div className="flex items-center gap-2">
+                    {paid && isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => openNotePayment(note)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#B45309] dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                      >
                         <Lock className="w-3.5 h-3.5" />
-                        Unlock (₹{note.price})
-                      </>
+                        Test Pay
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenNote(note)}
+                      className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                        isUnlocked
+                          ? 'bg-[#1D4ED8] text-white hover:bg-[#0F2A56] dark:hover:bg-blue-500'
+                          : 'bg-slate-900 dark:bg-amber-600 text-white hover:bg-[#B45309] dark:hover:bg-amber-500'
+                      }`}
+                    >
+                      {isUnlocked ? (
+                        <>
+                          <BookOpen className="w-3.5 h-3.5" />
+                          Read Notes
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          Pay & Unlock (₹{displayPrice})
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </article>
             );

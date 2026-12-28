@@ -3,6 +3,13 @@ name: Build Free Android APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+      - master
+
+concurrency:
+  group: android-apk-build
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -10,6 +17,12 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "true"
+      CAPACITOR_TELEMETRY: "false"
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2g"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,14 +38,25 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-cap7-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-cap7-
+
       - name: Install dependencies and build web app
         run: |
-          npm install --legacy-peer-deps
+          npm install --no-audit --no-fund --legacy-peer-deps
           npm run build
 
       - name: Add Android project with Capacitor
         run: |
-          npm install --no-save --legacy-peer-deps @capacitor/cli@7 @capacitor/android@7
+          rm -rf android
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps @capacitor/cli@7 @capacitor/android@7
           npx cap add android
           npx cap sync android
           cat android/app/src/main/assets/capacitor.plugins.json || true
@@ -53,7 +77,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          timeout 10m ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs=-Xmx2g --stacktrace
 
       - name: Copy APK with clean name
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Sankhya-Academy.apk

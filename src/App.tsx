@@ -21,6 +21,7 @@ import { fetchClasses, fetchNotes, fetchTests } from './lib/firestoreApi';
 import type {
   AppRoute,
   ClassItem,
+  EnrollmentItemType,
   ExamCategory,
   MockTest,
   StudyNote,
@@ -67,6 +68,8 @@ function AppShell() {
     planName: string;
     amount: number;
     exam?: ExamCategory;
+    itemType?: EnrollmentItemType;
+    itemId?: string;
   } | null>(null);
 
   const loadCatalog = useCallback(async () => {
@@ -197,8 +200,14 @@ function AppShell() {
             notes={notes}
             initialExam={examFilter}
             usingStarterData={usingStarterData}
-            onOpenUpgrade={(planName, amount, exam) =>
-              setUpgradeModal({ planName, amount, exam })
+            onOpenUpgrade={(planName, amount, exam, item) =>
+              setUpgradeModal({
+                planName,
+                amount,
+                exam,
+                itemType: item?.type,
+                itemId: item?.id,
+              })
             }
           />
         )}
@@ -303,6 +312,8 @@ function AppShell() {
           planName={upgradeModal.planName}
           amount={upgradeModal.amount}
           defaultExam={upgradeModal.exam}
+          itemType={upgradeModal.itemType}
+          itemId={upgradeModal.itemId}
           onClose={() => setUpgradeModal(null)}
         />
       )}

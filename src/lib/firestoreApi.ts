@@ -21,6 +21,7 @@ import type {
   ClassItem,
   ClassLink,
   Enrollment,
+  EnrollmentItemType,
   ExamCategory,
   Inquiry,
   MockTest,
@@ -179,9 +180,14 @@ export async function createEnrollmentRequest(payload: {
   exam: string;
   paymentRef: string;
   note: string;
+  itemType?: EnrollmentItemType;
+  itemId?: string;
 }): Promise<string> {
   const enrollmentId = makeSlugId('enr');
   try {
+    const cleanItemId = payload.itemId
+      ? payload.itemId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128)
+      : '';
     await setDoc(doc(db, 'enrollments', enrollmentId), {
       userId: payload.userId,
       userName: clip(payload.userName, 100) || 'Student',
@@ -193,12 +199,25 @@ export async function createEnrollmentRequest(payload: {
       paymentRef: clip(payload.paymentRef, 80),
       status: 'pending',
       note: clip(payload.note, 300),
+      ...(payload.itemType ? { itemType: payload.itemType } : {}),
+      ...(cleanItemId ? { itemId: cleanItemId } : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
     return enrollmentId;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `enrollments/${enrollmentId}`);
+  }
+}
+
+export async function fetchMyUnlockedItems(uid: string): Promise<string[]> {
+  const path = `users/${uid}/unlockedItems`;
+  try {
+    const q = query(collection(db, 'users', uid, 'unlockedItems'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.id);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
   }
 }
 
@@ -418,6 +437,10 @@ export async function saveNoteWithContent(
   forcedId?: string
 ): Promise<string> {
   const id = existingId || forcedId || makeSlugId('note');
+  const numericPrice = Math.max(0, Math.min(50000, Number(meta.price) || 0));
+  const effectiveAccessMode =
+    meta.accessMode === 'paid' || numericPrice > 0 ? 'paid' : 'free';
+  const effectivePrice = effectiveAccessMode === 'free' ? 0 : numericPrice;
   const pdfFileName = clip(content.pdfFileName || '', 180);
   const pdfSizeBytes = Math.max(0, Math.min(5 * 1024 * 1024, Math.round(Number(content.pdfSizeBytes) || 0)));
   const pdfChunkCount = Math.max(0, Math.min(25, Math.round(Number(content.pdfChunkCount) || 0)));
@@ -430,8 +453,8 @@ export async function saveNoteWithContent(
         exam: meta.exam,
         subject: meta.subject,
         topic: clip(meta.topic, 80),
-        accessMode: meta.accessMode,
-        price: meta.accessMode === 'free' ? 0 : Math.max(0, Math.min(50000, Number(meta.price) || 0)),
+        accessMode: effectiveAccessMode,
+        price: effectivePrice,
         pages: Math.max(1, Math.min(500, Number(meta.pages) || 5)),
         readMins: Math.max(1, Math.min(180, Number(meta.readMins) || 10)),
         language: meta.language,
@@ -444,8 +467,8 @@ export async function saveNoteWithContent(
         exam: meta.exam,
         subject: meta.subject,
         topic: clip(meta.topic, 80),
-        accessMode: meta.accessMode,
-        price: meta.accessMode === 'free' ? 0 : Math.max(0, Math.min(50000, Number(meta.price) || 0)),
+        accessMode: effectiveAccessMode,
+        price: effectivePrice,
         pages: Math.max(1, Math.min(500, Number(meta.pages) || 5)),
         readMins: Math.max(1, Math.min(180, Number(meta.readMins) || 10)),
         language: meta.language,
@@ -460,7 +483,7 @@ export async function saveNoteWithContent(
         : 'Notes content coming soon.';
     batch.set(doc(db, 'noteContents', id), {
       noteId: id,
-      accessMode: meta.accessMode,
+      accessMode: effectiveAccessMode,
       bodyText: clip(content.bodyText, 15000) || fallbackBody,
       downloadUrl: clip(content.downloadUrl, 400),
       pdfFileName,
@@ -470,7 +493,7 @@ export async function saveNoteWithContent(
     });
     await batch.commit();
     if (existingId && pdfChunkCount > 0) {
-      await syncNotePdfChunksAccessMode(id, meta.accessMode);
+      await syncNotePdfChunksAccessMode(id, effectiveAccessMode);
     }
     return id;
   } catch (err) {
@@ -600,20 +623,38 @@ export async function approveEnrollment(
   approve: boolean
 ): Promise<void> {
   try {
+    const isSingleItem =
+      (enrollment.itemType === 'note' ||
+        enrollment.itemType === 'class' ||
+        enrollment.itemType === 'test') &&
+      Boolean(enrollment.itemId);
     const batch = writeBatch(db);
     batch.update(doc(db, 'enrollments', enrollment.id), {
       status: approve ? 'approved' : 'rejected',
       note: approve
-        ? 'Approved by teacher. Paid classes, notes, and tests are unlocked.'
+        ? isSingleItem
+          ? 'Approved by teacher. This purchased item is now unlocked in your account.'
+          : 'Approved by teacher. Paid classes, notes, and tests are unlocked.'
         : 'Verification pending. Please contact teacher with valid payment details.',
       updatedAt: serverTimestamp(),
     });
     if (approve) {
-      batch.update(doc(db, 'users', enrollment.userId), {
-        hasProAccess: true,
-        planLabel: clip(enrollment.planName, 60),
-        updatedAt: serverTimestamp(),
-      });
+      if (isSingleItem && enrollment.itemId && enrollment.itemType) {
+        batch.set(doc(db, 'users', enrollment.userId, 'unlockedItems', enrollment.itemId), {
+          itemId: enrollment.itemId,
+          itemType: enrollment.itemType,
+          title: clip(enrollment.planName, 120),
+          amount: Math.max(0, Math.min(50000, Number(enrollment.amount) || 0)),
+          enrollmentId: enrollment.id,
+          unlockedAt: serverTimestamp(),
+        });
+      } else {
+        batch.update(doc(db, 'users', enrollment.userId), {
+          hasProAccess: true,
+          planLabel: clip(enrollment.planName, 60),
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
     await batch.commit();
   } catch (err) {

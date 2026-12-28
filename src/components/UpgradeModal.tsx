@@ -7,6 +7,7 @@ import {
   buildUpiPayUri,
   EXAM_OPTIONS,
   isValidUpiId,
+  type EnrollmentItemType,
   type ExamCategory,
   type PaymentSettings,
 } from '../types/models';
@@ -15,6 +16,8 @@ interface UpgradeModalProps {
   planName: string;
   amount: number;
   defaultExam?: ExamCategory;
+  itemType?: EnrollmentItemType;
+  itemId?: string;
   onClose: () => void;
   onSuccess?: () => void;
 }
@@ -23,9 +26,12 @@ export function UpgradeModal({
   planName,
   amount,
   defaultExam = 'SSC',
+  itemType = 'plan',
+  itemId,
   onClose,
   onSuccess,
 }: UpgradeModalProps) {
+  const isSingleNote = itemType === 'note';
   const { user, profile, openAuthModal } = useAuth();
   const [phone, setPhone] = useState(profile?.phone || '');
   const [exam, setExam] = useState<ExamCategory>(defaultExam);
@@ -112,6 +118,8 @@ export function UpgradeModal({
         exam,
         paymentRef: paymentRef.trim(),
         note: note.trim(),
+        itemType,
+        itemId,
       });
       setSubmitted(true);
       onSuccess?.();
@@ -133,7 +141,7 @@ export function UpgradeModal({
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <p className="text-xs font-medium text-[#B45309] dark:text-amber-400 mb-1">
-              Paid Batch Enrollment · ₹{amount.toLocaleString('en-IN')}
+              {isSingleNote ? 'Unlock Paid PDF Note' : 'Paid Batch Enrollment'} · ₹{amount.toLocaleString('en-IN')}
             </p>
             <h2 id="upgrade-modal-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
               {planName}
@@ -152,9 +160,19 @@ export function UpgradeModal({
         {submitted ? (
           <div className="py-6 text-center space-y-3">
             <CheckCircle2 className="w-10 h-10 text-[#047857] dark:text-emerald-400 mx-auto" />
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Enrollment request sent</h3>
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              {isSingleNote ? 'Payment verification sent' : 'Enrollment request sent'}
+            </h3>
             <p className="text-sm text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-              Your teacher has received your request for <strong>{planName}</strong>. Once verified, all paid classes, notes, and mock tests will unlock inside your account.
+              {isSingleNote ? (
+                <>
+                  Your teacher has received your payment details for <strong>{planName}</strong>. Once verified, this PDF note will unlock for reading and download inside your account.
+                </>
+              ) : (
+                <>
+                  Your teacher has received your request for <strong>{planName}</strong>. Once verified, all paid classes, notes, and mock tests will unlock inside your account.
+                </>
+              )}
             </p>
             {whatsappUrl && (
               <a
@@ -344,7 +362,11 @@ export function UpgradeModal({
                 disabled={submitting}
                 className="px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors"
               >
-                {submitting ? 'Submitting...' : 'Submit Enrollment Request'}
+                {submitting
+                  ? 'Submitting...'
+                  : isSingleNote
+                  ? 'Submit Payment Verification'
+                  : 'Submit Enrollment Request'}
               </button>
             </div>
           </form>

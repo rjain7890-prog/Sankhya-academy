@@ -45,6 +45,17 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.hasProAccess == true;
     }
 
+    function hasUnlockedNote(noteId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/unlockedItems/$(noteId));
+    }
+
+    function isNoteFreeInCatalog(noteId) {
+      return exists(/databases/$(database)/documents/notes/$(noteId))
+        && get(/databases/$(database)/documents/notes/$(noteId)).data.accessMode == 'free'
+        && get(/databases/$(database)/documents/notes/$(noteId)).data.price == 0;
+    }
+
     function isValidString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -143,6 +154,7 @@ service cloud.firestore {
         && isValidString(data.topic, 1, 80)
         && isValidAccessMode(data.accessMode)
         && data.price is number && data.price >= 0 && data.price <= 50000
+        && (data.accessMode == 'paid' || data.price == 0)
         && data.pages is number && data.pages >= 1 && data.pages <= 500
         && data.readMins is number && data.readMins >= 1 && data.readMins <= 180
         && data.language in ['Bilingual', 'English', 'Hindi']
@@ -260,7 +272,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'userId', 'userName', 'userEmail', 'phone', 'planName', 'amount',
-          'exam', 'paymentRef', 'status', 'note', 'createdAt', 'updatedAt'
+          'exam', 'paymentRef', 'status', 'note', 'itemType', 'itemId', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && isValidString(data.userName, 1, 100)
@@ -272,8 +284,21 @@ service cloud.firestore {
         && isValidString(data.paymentRef, 0, 80)
         && data.status in ['pending', 'approved', 'rejected']
         && isValidString(data.note, 0, 300)
+        && (!('itemType' in data) || data.itemType in ['plan', 'note', 'class', 'test'])
+        && (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 128 && data.itemId.matches('^[a-zA-Z0-9_\\-]*$')))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidUnlockedItem(data) {
+      return data.keys().hasAll(['itemId', 'itemType', 'title', 'amount', 'enrollmentId', 'unlockedAt'])
+        && data.keys().hasOnly(['itemId', 'itemType', 'title', 'amount', 'enrollmentId', 'unlockedAt'])
+        && isValidId(data.itemId)
+        && data.itemType in ['note', 'class', 'test']
+        && isValidString(data.title, 1, 120)
+        && data.amount is number && data.amount >= 0 && data.amount <= 50000
+        && isValidId(data.enrollmentId)
+        && data.unlockedAt is timestamp;
     }
 
     function isValidInquiry(data) {
@@ -327,6 +352,25 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(userId) && isAdmin();
+
+      match /unlockedItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow list: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isAdmin()
+          && isValidUnlockedItem(incoming())
+          && incoming().itemId == itemId
+          && incoming().unlockedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isAdmin()
+          && isValidUnlockedItem(incoming())
+          && incoming().itemId == existing().itemId
+          && incoming().unlockedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['itemType', 'title', 'amount', 'enrollmentId', 'unlockedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isAdmin();
+      }
     }
 
     match /classes/{classId} {
@@ -397,8 +441,8 @@ service cloud.firestore {
 
     match /noteContents/{noteId} {
       allow get: if isValidId(noteId) && (
-        existing().accessMode == 'free'
-        || (isSignedIn() && (isAdmin() || hasProAccess()))
+        (existing().accessMode == 'free' && isNoteFreeInCatalog(noteId))
+        || (isSignedIn() && (isAdmin() || hasProAccess() || hasUnlockedNote(noteId)))
       );
       allow list: if isAdmin();
       allow create: if isValidId(noteId)
@@ -419,11 +463,11 @@ service cloud.firestore {
 
       match /pdfChunks/{chunkId} {
         allow get: if isValidId(noteId) && isValidId(chunkId) && (
-          existing().accessMode == 'free'
-          || (isSignedIn() && (isAdmin() || hasProAccess()))
+          (existing().accessMode == 'free' && isNoteFreeInCatalog(noteId))
+          || (isSignedIn() && (isAdmin() || hasProAccess() || hasUnlockedNote(noteId)))
         );
-        allow list: if existing().accessMode == 'free'
-          || (isSignedIn() && (isAdmin() || hasProAccess()));
+        allow list: if (existing().accessMode == 'free' && isNoteFreeInCatalog(noteId))
+          || (isSignedIn() && (isAdmin() || hasProAccess() || hasUnlockedNote(noteId)));
         allow create: if isValidId(noteId)
           && isValidId(chunkId)
           && isAdmin()

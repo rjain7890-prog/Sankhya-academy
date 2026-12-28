@@ -184,10 +184,26 @@
         "paymentRef": { "type": "string", "maxLength": 80 },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "note": { "type": "string", "maxLength": 300 },
+        "itemType": { "type": "string", "enum": ["plan", "note", "class", "test"] },
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "userName", "userEmail", "phone", "planName", "amount", "exam", "paymentRef", "status", "note", "createdAt", "updatedAt"]
+    },
+    "UnlockedItem": {
+      "title": "Unlocked Paid Item",
+      "description": "Individual paid note, class, or test unlocked for a specific student after payment verification.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["note", "class", "test"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "enrollmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "itemType", "title", "amount", "enrollmentId", "unlockedAt"]
     },
     "Inquiry": {
       "title": "Demo & Doubt Inquiry",
@@ -222,6 +238,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
       "description": "Private user profiles storing email, target exam, role, and Pro access status."
+    },
+    "/users/{userId}/unlockedItems/{itemId}": {
+      "schema": { "$ref": "#/entities/UnlockedItem" },
+      "description": "Per-item paid content unlocked for this student by admin approval."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

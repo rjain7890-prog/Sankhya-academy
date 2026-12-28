@@ -33,6 +33,7 @@ import {
 import {
   buildUpiPayUri,
   EXAM_OPTIONS,
+  isItemPaid,
   isValidUpiId,
   type AccessMode,
   type ClassItem,
@@ -294,7 +295,7 @@ export function TeacherPanel({
     setNoteExam(item.exam);
     setNoteSubject(item.subject);
     setNoteTopic(item.topic);
-    setNoteMode(item.accessMode);
+    setNoteMode(isItemPaid(item) ? 'paid' : 'free');
     setNotePrice(item.price);
     setNotePages(item.pages);
     setNoteReadMins(item.readMins);
@@ -358,13 +359,17 @@ export function TeacherPanel({
       let pdfSizeBytes = removeExistingPdf ? 0 : existingPdfSize;
       let pdfChunkCount = removeExistingPdf ? 0 : existingPdfChunks;
 
+      const effectiveNoteMode: AccessMode =
+        noteMode === 'paid' || (Number(notePrice) || 0) > 0 ? 'paid' : 'free';
+      const effectiveNotePrice = effectiveNoteMode === 'free' ? 0 : Math.round(notePrice);
+
       if (notePdfFile) {
         setPdfUploadProgress('Preparing PDF...');
         const prepared = await fileToPdfChunks(notePdfFile);
         setPdfUploadProgress(`Uploading PDF (0/${prepared.chunks.length})...`);
         await uploadNotePdfChunks(
           targetNoteId,
-          noteMode,
+          effectiveNoteMode,
           prepared.chunks,
           (cur, total) => {
             setPdfUploadProgress(`Uploading PDF (${cur}/${total})...`);
@@ -384,8 +389,8 @@ export function TeacherPanel({
           exam: noteExam,
           subject: noteSubject,
           topic: noteTopic || 'General',
-          accessMode: noteMode,
-          price: noteMode === 'free' ? 0 : Math.round(notePrice),
+          accessMode: effectiveNoteMode,
+          price: effectiveNotePrice,
           pages: notePages,
           readMins: noteReadMins,
           language: noteLang,
@@ -1167,8 +1172,8 @@ export function TeacherPanel({
                   <div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {item.exam} · {item.subject} · {item.language} ·{' '}
-                      <span className={item.accessMode === 'free' ? 'text-[#047857] dark:text-emerald-400 font-semibold' : 'text-[#B45309] dark:text-amber-400 font-semibold'}>
-                        {item.accessMode === 'free' ? 'Free' : `Paid ₹${item.price}`}
+                      <span className={!isItemPaid(item) ? 'text-[#047857] dark:text-emerald-400 font-semibold' : 'text-[#B45309] dark:text-amber-400 font-semibold'}>
+                        {!isItemPaid(item) ? 'Free' : `Paid ₹${item.price} · Locked`}
                       </span>
                     </p>
                     <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</p>
@@ -1497,14 +1502,21 @@ export function TeacherPanel({
                           <button
                             type="button"
                             onClick={async () => {
+                              const isSingle = Boolean(enr.itemId && enr.itemType && enr.itemType !== 'plan');
                               await approveEnrollment(enr, true);
                               await loadAdminRecords();
-                              flash(`Approved ${enr.userName} and unlocked Paid Pro access.`);
+                              flash(
+                                isSingle
+                                  ? `Approved ${enr.userName} and unlocked "${enr.planName}".`
+                                  : `Approved ${enr.userName} and unlocked Paid Pro access.`
+                              );
                             }}
                             className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-emerald-800 dark:hover:bg-emerald-600 rounded-lg"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Approve & Unlock
+                            {enr.itemId && enr.itemType && enr.itemType !== 'plan'
+                              ? 'Unlock Item'
+                              : 'Approve & Unlock'}
                           </button>
                           <button
                             type="button"

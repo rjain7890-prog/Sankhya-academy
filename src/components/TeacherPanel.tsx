@@ -118,12 +118,14 @@ export function TeacherPanel({
 
   // UPI / Payment settings state
   const [upiId, setUpiId] = useState('');
+  const [savedUpiId, setSavedUpiId] = useState('');
   const [payeeName, setPayeeName] = useState('Sankhya Academy');
   const [paymentNote, setPaymentNote] = useState(
     'Payment karne ke baad 12-digit UTR / Transaction ID enter karke submit karein.'
   );
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [savingPayment, setSavingPayment] = useState(false);
+  const [showInlineUpiEditor, setShowInlineUpiEditor] = useState(false);
 
   // Test form state
   const [editingTestId, setEditingTestId] = useState<string | undefined>(undefined);
@@ -161,6 +163,7 @@ export function TeacherPanel({
       setInquiries(inq);
       if (pay) {
         setUpiId(pay.upiId || '');
+        setSavedUpiId(pay.upiId || '');
         setPayeeName(pay.payeeName || 'Sankhya Academy');
         setPaymentNote(
           pay.paymentNote ||
@@ -398,6 +401,17 @@ export function TeacherPanel({
         targetNoteId
       );
 
+      if (noteMode === 'paid' && upiId.trim() && isValidUpiId(upiId)) {
+        await savePaymentSettings({
+          upiId: upiId.trim(),
+          payeeName: payeeName.trim() || 'Sankhya Academy',
+          paymentNote: paymentNote.trim(),
+          whatsappNumber: whatsappNumber.trim(),
+        }).catch(() => {});
+        setSavedUpiId(upiId.trim());
+        setShowInlineUpiEditor(false);
+      }
+
       if (!notePdfFile && removeExistingPdf && editingNoteId) {
         await deleteNotePdfChunks(editingNoteId);
       }
@@ -428,6 +442,8 @@ export function TeacherPanel({
         paymentNote: paymentNote.trim(),
         whatsappNumber: whatsappNumber.trim(),
       });
+      setSavedUpiId(trimmedUpi);
+      setShowInlineUpiEditor(false);
       flash('UPI payment settings saved. Students can now pay directly via UPI.');
     } catch {
       flash('Could not save UPI settings. Please try again.', true);
@@ -588,7 +604,7 @@ export function TeacherPanel({
             { id: 'notes', label: 'Manage Notes' },
             { id: 'tests', label: 'Manage Tests' },
             { id: 'students', label: `Students & Requests (${pendingEnrollments})` },
-            { id: 'payments', label: 'UPI Settings' },
+            { id: 'payments', label: 'UPI & QR Settings' },
           ] as const
         ).map((item) => (
           <button
@@ -894,8 +910,133 @@ export function TeacherPanel({
                   />
                 </div>
                 <p className="text-[11px] text-amber-800 dark:text-amber-300/90">
-                  Students will pay this exact amount via your UPI ID to unlock the PDF.
+                  Students will pay this exact amount via your UPI ID & auto-generated QR code.
                 </p>
+
+                {/* Inline UPI & QR Code Setup right inside Paid box */}
+                <div className="pt-2.5 mt-2 border-t border-amber-200 dark:border-amber-800/70 space-y-2.5">
+                  {isValidUpiId(savedUpiId) && !showInlineUpiEditor ? (
+                    <div className="flex items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="bg-white p-1 rounded border border-slate-200 shrink-0">
+                          <QRCodeSVG
+                            value={buildUpiPayUri({
+                              upiId: savedUpiId,
+                              payeeName: payeeName || 'Sankhya Academy',
+                              amount: notePrice > 0 ? notePrice : 99,
+                              planName: noteTitle || 'Paid PDF Note',
+                            })}
+                            size={44}
+                            level="M"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-[#047857] dark:text-emerald-400">
+                            UPI & QR Code Active
+                          </p>
+                          <p className="text-xs font-mono text-slate-900 dark:text-slate-100 truncate">
+                            {savedUpiId.trim()}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowInlineUpiEditor(true)}
+                        className="px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-blue-400 hover:underline shrink-0"
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-lg p-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                          <QrCode className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400" />
+                          Add Your UPI ID (Auto QR Code)
+                        </p>
+                        {isValidUpiId(savedUpiId) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUpiId(savedUpiId);
+                              setShowInlineUpiEditor(false);
+                            }}
+                            className="text-[11px] text-slate-500 dark:text-slate-400 hover:underline"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="e.g., yourname@okicici or 9876543210@ybl"
+                        value={upiId}
+                        onChange={(e) => setUpiId(e.target.value)}
+                        className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        maxLength={80}
+                        placeholder="Academy / Payee Name (e.g., Sankhya Academy)"
+                        value={payeeName}
+                        onChange={(e) => setPayeeName(e.target.value)}
+                        className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
+                      />
+                      {isValidUpiId(upiId) && (
+                        <div className="flex items-center gap-3 pt-1">
+                          <div className="bg-white p-1.5 rounded border border-slate-200 shrink-0">
+                            <QRCodeSVG
+                              value={buildUpiPayUri({
+                                upiId,
+                                payeeName: payeeName || 'Sankhya Academy',
+                                amount: notePrice > 0 ? notePrice : 99,
+                                planName: noteTitle || 'Paid PDF Note',
+                              })}
+                              size={56}
+                              level="M"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <p className="text-[11px] text-[#047857] dark:text-emerald-400 font-medium">
+                              QR preview ready for ₹{notePrice > 0 ? notePrice : 99}
+                            </p>
+                            <button
+                              type="button"
+                              disabled={savingPayment}
+                              onClick={async () => {
+                                setSavingPayment(true);
+                                try {
+                                  const cleanUpi = upiId.trim();
+                                  await savePaymentSettings({
+                                    upiId: cleanUpi,
+                                    payeeName: payeeName.trim() || 'Sankhya Academy',
+                                    paymentNote: paymentNote.trim(),
+                                    whatsappNumber: whatsappNumber.trim(),
+                                  });
+                                  setSavedUpiId(cleanUpi);
+                                  setShowInlineUpiEditor(false);
+                                  flash('UPI ID & QR code saved!');
+                                } catch {
+                                  flash('Could not save UPI ID.', true);
+                                } finally {
+                                  setSavingPayment(false);
+                                }
+                              }}
+                              className="px-3 py-1.5 text-[11px] font-semibold text-white bg-[#047857] hover:bg-emerald-800 rounded-md disabled:opacity-60"
+                            >
+                              {savingPayment ? 'Saving...' : 'Save UPI & QR'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {upiId.trim().length > 0 && !isValidUpiId(upiId) && (
+                        <p className="text-[11px] text-red-600 dark:text-red-400">
+                          Valid format: name@okicici, name@paytm, ya 9876543210@ybl
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
             <div className="grid grid-cols-3 gap-3">

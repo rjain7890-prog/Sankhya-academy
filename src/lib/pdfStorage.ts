@@ -162,11 +162,11 @@ export async function syncNotePdfChunksAccessMode(
   }
 }
 
-export async function downloadNotePdfBytes(
+export async function downloadNotePdfData(
   noteId: string,
   accessMode: AccessMode,
   chunkCount?: number
-): Promise<Uint8Array> {
+): Promise<{ bytes: Uint8Array; base64: string }> {
   const path = `noteContents/${noteId}/pdfChunks`;
   try {
     let chunkTexts: string[] = [];
@@ -204,17 +204,26 @@ export async function downloadNotePdfBytes(
         .map((item) => item.data);
     }
 
-    const base64 = chunkTexts.join('');
+    const base64 = chunkTexts.join('').replace(/\s+/g, '');
     if (!base64) {
       throw new Error('PDF file is empty.');
     }
-    return base64ToUint8Array(base64);
+    return { bytes: base64ToUint8Array(base64), base64 };
   } catch (err) {
     if (err instanceof Error && (err.message === 'PDF file not found.' || err.message === 'PDF file is empty.')) {
       throw err;
     }
     handleFirestoreError(err, OperationType.GET, path);
   }
+}
+
+export async function downloadNotePdfBytes(
+  noteId: string,
+  accessMode: AccessMode,
+  chunkCount?: number
+): Promise<Uint8Array> {
+  const { bytes } = await downloadNotePdfData(noteId, accessMode, chunkCount);
+  return bytes;
 }
 
 export async function downloadNotePdfBlob(

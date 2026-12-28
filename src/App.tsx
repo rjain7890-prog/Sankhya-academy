@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AuthModal } from './components/AuthModal';
 import { ClassesView } from './components/ClassesView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeView } from './components/HomeView';
@@ -41,9 +42,20 @@ const FALLBACK_TESTS: MockTest[] = STARTER_TESTS.map((b) => ({
 }));
 
 function AppShell() {
-  const { user, authReady, isAdmin, authError, clearAuthError, signInWithGoogle } = useAuth();
+  const {
+    user,
+    authReady,
+    isAdmin,
+    emailNeedsVerification,
+    authError,
+    clearAuthError,
+    openAuthModal,
+    resendVerificationEmail,
+    reloadUserStatus,
+  } = useAuth();
   const [route, setRoute] = useState<AppRoute>('home');
   const [examFilter, setExamFilter] = useState<ExamCategory | 'All'>('All');
+  const [verifyMsg, setVerifyMsg] = useState('');
 
   const [classes, setClasses] = useState<ClassItem[]>(FALLBACK_CLASSES);
   const [notes, setNotes] = useState<StudyNote[]>(FALLBACK_NOTES);
@@ -98,6 +110,43 @@ function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
       <Navbar route={route} onNavigate={(r) => handleNavigate(r, 'All')} />
+
+      {emailNeedsVerification && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs sm:text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg">
+            <span>
+              Please verify your email (<strong>{user?.email}</strong>) to save test scores, enroll in batches, and access account features.
+              {verifyMsg ? ` ${verifyMsg}` : ''}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await resendVerificationEmail();
+                    setVerifyMsg('Verification email sent again.');
+                  } catch {
+                    setVerifyMsg('Please wait a moment before resending.');
+                  }
+                }}
+                className="px-3 py-1.5 text-xs font-semibold bg-white border border-amber-300 rounded-md hover:bg-amber-100"
+              >
+                Resend Email
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await reloadUserStatus();
+                  setVerifyMsg(ok ? 'Verified!' : 'Not verified yet — check inbox/spam.');
+                }}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0F2A56] rounded-md hover:bg-[#1D4ED8]"
+              >
+                I Verified — Refresh
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {authError && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
@@ -181,10 +230,10 @@ function AppShell() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => void signInWithGoogle()}
+                  onClick={openAuthModal}
                   className="px-6 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors"
                 >
-                  Sign In with Google
+                  Sign In / Create Account
                 </button>
               </div>
             ) : isAdmin ? (
@@ -248,6 +297,7 @@ function AppShell() {
       </footer>
 
       <OfflineIndicator />
+      <AuthModal />
 
       {upgradeModal && (
         <UpgradeModal

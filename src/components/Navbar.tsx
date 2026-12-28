@@ -18,7 +18,7 @@ const NAV_ITEMS: { id: AppRoute; label: string }[] = [
 ];
 
 export function Navbar({ route, onNavigate }: NavbarProps) {
-  const { user, isAdmin, signInWithGoogle, logout } = useAuth();
+  const { user, isAdmin, openAuthModal, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNav = (id: AppRoute) => {
@@ -86,7 +86,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
           ) : (
             <button
               type="button"
-              onClick={() => void signInWithGoogle()}
+              onClick={openAuthModal}
               className="hidden sm:inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               Sign In
@@ -141,11 +141,11 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                 type="button"
                 onClick={() => {
                   setMobileOpen(false);
-                  void signInWithGoogle();
+                  openAuthModal();
                 }}
                 className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] rounded-lg"
               >
-                Sign In with Google
+                Sign In
               </button>
             )}
           </div>

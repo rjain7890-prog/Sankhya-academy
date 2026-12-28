@@ -40,7 +40,7 @@ export function HomeView({
   onOpenTest,
   onOpenUpgrade,
 }: HomeViewProps) {
-  const { user, profile, signInWithGoogle } = useAuth();
+  const { user, profile, openAuthModal } = useAuth();
   const [name, setName] = useState(profile?.displayName || '');
   const [phone, setPhone] = useState(profile?.phone || '');
   const [exam, setExam] = useState<ExamCategory>('CDS');
@@ -57,7 +57,7 @@ export function HomeView({
     e.preventDefault();
     setFormError('');
     if (!user) {
-      await signInWithGoogle();
+      openAuthModal();
       return;
     }
     const cleanName = name.trim();
@@ -633,7 +633,7 @@ export function HomeView({
                   </button>
                   {!user && (
                     <span className="text-xs text-slate-500">
-                      Quick Google sign-in keeps your inquiry secure.
+                      Sign in with Email or Google to save your inquiry.
                     </span>
                   )}
                 </div>

@@ -19,7 +19,7 @@ export function UpgradeModal({
   onClose,
   onSuccess,
 }: UpgradeModalProps) {
-  const { user, profile, signInWithGoogle } = useAuth();
+  const { user, profile, openAuthModal } = useAuth();
   const [phone, setPhone] = useState(profile?.phone || '');
   const [exam, setExam] = useState<ExamCategory>(defaultExam);
   const [paymentRef, setPaymentRef] = useState('');
@@ -32,7 +32,8 @@ export function UpgradeModal({
     e.preventDefault();
     setError('');
     if (!user) {
-      await signInWithGoogle();
+      onClose();
+      openAuthModal();
       return;
     }
     const cleanPhone = phone.replace(/[^\d+\s-]/g, '').trim();
@@ -111,10 +112,13 @@ export function UpgradeModal({
             </p>
             <button
               type="button"
-              onClick={() => void signInWithGoogle()}
+              onClick={() => {
+                onClose();
+                openAuthModal();
+              }}
               className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors"
             >
-              Sign In with Google to Continue
+              Sign In to Continue
             </button>
           </div>
         ) : (

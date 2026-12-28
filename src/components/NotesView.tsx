@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { BookOpen, Download, ExternalLink, Eye, FileText, Loader2, Lock, Printer, Search, Share2, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -15,38 +18,6 @@ import {
 const PdfCanvasViewer = lazy(() =>
   import('./PdfCanvasViewer').then((m) => ({ default: m.PdfCanvasViewer }))
 );
-
-interface CapacitorFilesystemPlugin {
-  writeFile: (options: {
-    path: string;
-    data: string;
-    directory: 'CACHE' | 'DOCUMENTS';
-    recursive?: boolean;
-  }) => Promise<{ uri: string }>;
-}
-
-interface CapacitorSharePlugin {
-  share: (options: {
-    title?: string;
-    url?: string;
-    dialogTitle?: string;
-  }) => Promise<unknown>;
-}
-
-interface CapacitorBridge {
-  isNativePlatform?: () => boolean;
-  Plugins?: {
-    Filesystem?: CapacitorFilesystemPlugin;
-    Share?: CapacitorSharePlugin;
-  };
-}
-
-function getCapacitorBridge(): CapacitorBridge | null {
-  if (typeof window === 'undefined') return null;
-  const cap = (window as unknown as { Capacitor?: CapacitorBridge }).Capacitor;
-  if (!cap?.isNativePlatform?.()) return null;
-  return cap;
-}
 
 interface NotesViewProps {
   notes: StudyNote[];
@@ -153,48 +124,57 @@ export function NotesView({
     if (loaded) setShowPdfPreview(true);
   };
 
-  const saveViaCapacitorNative = async (base64: string, fileName: string): Promise<boolean> => {
-    const cap = getCapacitorBridge();
-    const fs = cap?.Plugins?.Filesystem;
-    if (!fs) return false;
+  const saveViaCapacitorNative = async (
+    base64: string,
+    fileName: string,
+    openShareSheet: boolean
+  ): Promise<boolean> => {
+    if (!Capacitor.isNativePlatform()) return false;
 
-    const safeName = sanitizePdfFileName(fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);
+    const safeName = sanitizePdfFileName(
+      fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
+    );
     let savedToDocs = false;
+    let lastError = '';
 
+    // 1. Try saving a permanent copy in Documents/SankhyaAcademy (visible in phone's Files app)
     try {
-      await fs.writeFile({
+      await Filesystem.writeFile({
         path: `SankhyaAcademy/${safeName}`,
         data: base64,
-        directory: 'DOCUMENTS',
+        directory: Directory.Documents,
         recursive: true,
       });
       savedToDocs = true;
-    } catch {
-      // Android scoped storage fallback: still write to app cache + share sheet below
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err || '');
     }
 
+    // 2. Write to Cache (no storage permissions needed on Android 7-15) and open native Open/Save sheet
     try {
-      const cached = await fs.writeFile({
+      const cached = await Filesystem.writeFile({
         path: safeName,
         data: base64,
-        directory: 'CACHE',
+        directory: Directory.Cache,
       });
-      const sharePlugin = cap?.Plugins?.Share;
-      if (sharePlugin) {
-        await sharePlugin.share({
+
+      if (openShareSheet || !savedToDocs) {
+        await Share.share({
           title: safeName,
           url: cached.uri,
           dialogTitle: 'Open or Save PDF',
         });
       }
+
       setPdfStatus(
         savedToDocs
           ? `PDF saved in Documents/SankhyaAcademy/${safeName}`
-          : 'PDF ready — choose Save to Files or a PDF viewer app.'
+          : 'PDF opened — choose Save to Files, Drive, or PDF viewer.'
       );
       return true;
     } catch (err) {
-      if ((err as { message?: string })?.message?.toLowerCase().includes('cancel')) {
+      const errMsg = err instanceof Error ? err.message : String(err || '');
+      if (errMsg.toLowerCase().includes('cancel') || errMsg.toLowerCase().includes('abort')) {
         setPdfStatus(savedToDocs ? `PDF saved in Documents/SankhyaAcademy/${safeName}` : '');
         return true;
       }
@@ -202,7 +182,8 @@ export function NotesView({
         setPdfStatus(`PDF saved in Documents/SankhyaAcademy/${safeName}`);
         return true;
       }
-      return false;
+      setPdfError(`APK PDF save error: ${errMsg || lastError || 'Unknown error'}`);
+      return true;
     }
   };
 
@@ -214,26 +195,13 @@ export function NotesView({
     const rawName = content.pdfFileName || `${activeNote?.title || 'study-note'}.pdf`;
     const fileName = sanitizePdfFileName(rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`);
 
-    // 1. Native Android APK path (Capacitor Filesystem + Share)
-    const handledNative = await saveViaCapacitorNative(loaded.base64, fileName);
-    if (handledNative) return;
-
-    // 2. If running inside Android WebView without native Filesystem plugin, try Web Share first if available
-    const isAndroidWebView = typeof navigator !== 'undefined' && /wv|Android.*Version\/[\d.]+/i.test(navigator.userAgent);
-    if (isAndroidWebView) {
-      try {
-        const file = new File([loaded.blob], fileName, { type: 'application/pdf' });
-        if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          await navigator.share({ files: [file], title: fileName });
-          setPdfStatus('PDF opened in Share / Save sheet.');
-          return;
-        }
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      }
+    // 1. Official Capacitor Android APK path (registered Filesystem + Share plugins)
+    if (Capacitor.isNativePlatform()) {
+      await saveViaCapacitorNative(loaded.base64, fileName, true);
+      return;
     }
 
-    // 3. Standard browser download (keep object URL alive for browser download manager)
+    // 2. Standard browser download (keep object URL alive for browser download manager)
     try {
       const anchor = document.createElement('a');
       anchor.href = loaded.url;
@@ -243,11 +211,7 @@ export function NotesView({
       document.body.appendChild(anchor);
       anchor.click();
       window.setTimeout(() => anchor.remove(), 1500);
-      setPdfStatus(
-        isAndroidWebView
-          ? 'Agar purane APK mein download start nahi hua, to GitHub par naya APK rebuild karein ya upar Preview PDF se padhein.'
-          : 'Download started! File Downloads folder mein save hogi. Browser block kare to "Open PDF" tap karein.'
-      );
+      setPdfStatus('Download started! File Downloads folder mein save hogi.');
     } catch {
       setPdfError('Download failed. Tap "Open PDF" or "Save / Share" to save the file.');
     }
@@ -261,8 +225,10 @@ export function NotesView({
     const rawName = content.pdfFileName || `${activeNote?.title || 'study-note'}.pdf`;
     const fileName = sanitizePdfFileName(rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`);
 
-    const handledNative = await saveViaCapacitorNative(loaded.base64, fileName);
-    if (handledNative) return;
+    if (Capacitor.isNativePlatform()) {
+      await saveViaCapacitorNative(loaded.base64, fileName, true);
+      return;
+    }
 
     try {
       const file = new File([loaded.blob], fileName, { type: 'application/pdf' });
@@ -492,12 +458,12 @@ export function NotesView({
                 <div className="space-y-6">
                   {Boolean(content.pdfChunkCount && content.pdfChunkCount > 0) && (
                     <div className="border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 rounded-xl p-4 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-10 h-10 rounded-lg bg-[#1D4ED8]/10 dark:bg-blue-500/20 text-[#1D4ED8] dark:text-blue-400 flex items-center justify-center shrink-0">
                             <FileText className="w-5 h-5" />
                           </div>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                               {content.pdfFileName || 'Study Note.pdf'}
                             </p>
@@ -507,12 +473,12 @@ export function NotesView({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full">
                           <button
                             type="button"
                             disabled={loadingPdf}
                             onClick={() => void handleTogglePreviewPdf()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 rounded-lg transition-colors"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
                           >
                             {loadingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
                             {showPdfPreview ? 'Hide Preview' : 'Preview PDF'}
@@ -521,28 +487,28 @@ export function NotesView({
                             type="button"
                             disabled={loadingPdf}
                             onClick={() => void handleDownloadPdf()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
                           >
                             {loadingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                             Download PDF
                           </button>
-                          {(Boolean(getCapacitorBridge()) || (typeof navigator !== 'undefined' && typeof navigator.share === 'function')) && (
+                          {(Capacitor.isNativePlatform() || (typeof navigator !== 'undefined' && typeof navigator.share === 'function')) && (
                             <button
                               type="button"
                               disabled={loadingPdf}
                               onClick={() => void handleShareSavePdf()}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#047857] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60 rounded-lg transition-colors"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#047857] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
                             >
                               <Share2 className="w-3.5 h-3.5" />
                               Save / Share
                             </button>
                           )}
-                          {pdfUrl && (
+                          {pdfUrl && !Capacitor.isNativePlatform() && (
                             <a
                               href={pdfUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               Open PDF

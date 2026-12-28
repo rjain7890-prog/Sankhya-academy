@@ -32,9 +32,10 @@ jobs:
 
       - name: Add Android project with Capacitor
         run: |
-          npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7
+          npm install --no-save --legacy-peer-deps @capacitor/cli@7 @capacitor/android@7
           npx cap add android
           npx cap sync android
+          cat android/app/src/main/assets/capacitor.plugins.json || true
 
       - name: Apply Sankhya Academy app icon
         run: |

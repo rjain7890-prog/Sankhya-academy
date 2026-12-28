@@ -3,7 +3,9 @@ name: Build Free Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -21,7 +23,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '21'
 
       - name: Install dependencies and build web app
         run: |
@@ -30,7 +32,7 @@ jobs:
 
       - name: Add Android project with Capacitor
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap add android
           npx cap sync android
 
@@ -50,10 +52,22 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
-      - name: Upload downloadable APK
+      - name: Copy APK with clean name
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sankhya-Academy.apk
+
+      - name: Upload downloadable APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Sankhya-Academy-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Sankhya-Academy.apk
+
+      - name: Publish APK under GitHub Releases
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Sankhya Academy Android APK
+          body: Download Sankhya-Academy.apk below and install it on your Android phone.
+          files: Sankhya-Academy.apk

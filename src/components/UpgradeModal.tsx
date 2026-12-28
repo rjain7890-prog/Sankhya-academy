@@ -1,8 +1,15 @@
-import { CheckCircle2, X } from 'lucide-react';
-import React, { useState } from 'react';
+import { Check, CheckCircle2, Copy, ExternalLink, Loader2, MessageCircle, Smartphone, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { createEnrollmentRequest } from '../lib/firestoreApi';
-import { EXAM_OPTIONS, type ExamCategory } from '../types/models';
+import { createEnrollmentRequest, fetchPaymentSettings } from '../lib/firestoreApi';
+import {
+  buildUpiPayUri,
+  EXAM_OPTIONS,
+  isValidUpiId,
+  type ExamCategory,
+  type PaymentSettings,
+} from '../types/models';
 
 interface UpgradeModalProps {
   planName: string;
@@ -27,6 +34,58 @@ export function UpgradeModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
+  const [loadingPayment, setLoadingPayment] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    setLoadingPayment(true);
+    fetchPaymentSettings()
+      .then((data) => {
+        if (active) setPaymentSettings(data);
+      })
+      .catch(() => {
+        if (active) setPaymentSettings(null);
+      })
+      .finally(() => {
+        if (active) setLoadingPayment(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const hasValidUpi = Boolean(paymentSettings?.upiId && isValidUpiId(paymentSettings.upiId));
+  const upiUri = hasValidUpi && paymentSettings
+    ? buildUpiPayUri({
+        upiId: paymentSettings.upiId,
+        payeeName: paymentSettings.payeeName || 'Sankhya Academy',
+        amount,
+        planName,
+      })
+    : '';
+
+  const whatsappDigits = (paymentSettings?.whatsappNumber || '').replace(/[^\d]/g, '');
+  const whatsappUrl =
+    whatsappDigits.length >= 10
+      ? `https://wa.me/${whatsappDigits.length === 10 ? `91${whatsappDigits}` : whatsappDigits}?text=${encodeURIComponent(
+          `Hello, I paid ₹${amount} via UPI for ${planName}. Name: ${profile?.displayName || user?.displayName || 'Student'}${paymentRef.trim() ? `, UTR: ${paymentRef.trim()}` : ''}`
+        )}`
+      : '';
+
+  const handleCopyUpi = async () => {
+    if (!paymentSettings?.upiId) return;
+    try {
+      await navigator.clipboard.writeText(paymentSettings.upiId);
+      setCopiedUpi(true);
+      window.setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      // Fallback silent
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,18 +156,31 @@ export function UpgradeModal({
             <p className="text-sm text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
               Your teacher has received your request for <strong>{planName}</strong>. Once verified, all paid classes, notes, and mock tests will unlock inside your account.
             </p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg transition-colors"
-            >
-              Done
-            </button>
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-[#047857] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Send Payment Screenshot on WhatsApp
+              </a>
+            )}
+            <div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg transition-colors"
+              >
+                Done
+              </button>
+            </div>
           </div>
         ) : !user ? (
           <div className="space-y-4">
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Sign in with Google first so we can link paid classes, full study notes, and mock tests directly to your student account.
+              Sign in first so we can link paid classes, full study notes, and mock tests directly to your student account.
             </p>
             <button
               type="button"
@@ -123,9 +195,73 @@ export function UpgradeModal({
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-              How unlock works: submit this enrollment request with your phone number (and optional UPI / transaction reference if paid directly to your teacher). Your teacher approves it from the Teacher Desk to unlock all Paid content immediately.
-            </div>
+            {/* Direct UPI Payment Card */}
+            {loadingPayment ? (
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Loading teacher UPI payment details...
+              </div>
+            ) : hasValidUpi && paymentSettings ? (
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl space-y-4">
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  <div className="bg-white p-2.5 rounded-lg border border-slate-200 shrink-0">
+                    <QRCodeSVG value={upiUri} size={112} level="M" />
+                  </div>
+                  <div className="flex-1 min-w-0 text-center sm:text-left space-y-1.5">
+                    <p className="text-xs font-semibold text-[#047857] dark:text-emerald-400">
+                      Pay directly via UPI (PhonePe / GPay / Paytm)
+                    </p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {paymentSettings.payeeName || 'Sankhya Academy'} · ₹{amount.toLocaleString('en-IN')}
+                    </p>
+                    <div className="flex items-center justify-center sm:justify-start gap-2">
+                      <code className="px-2.5 py-1 text-xs font-mono font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md truncate max-w-[200px]">
+                        {paymentSettings.upiId}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyUpi()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md shrink-0"
+                      >
+                        {copiedUpi ? <Check className="w-3.5 h-3.5 text-[#047857] dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedUpi ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={upiUri}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#047857] hover:bg-emerald-800 dark:hover:bg-emerald-600 rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    <Smartphone className="w-4 h-4" />
+                    Pay ₹{amount.toLocaleString('en-IN')} via UPI App
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  {whatsappUrl && (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#047857] dark:text-emerald-300 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      WhatsApp
+                    </a>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {paymentSettings.paymentNote ||
+                    'Payment karne ke baad 12-digit UTR / Transaction ID niche daalkar submit karein. Teacher verify karte hi paid content unlock ho jayega.'}
+                </p>
+              </div>
+            ) : (
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                Teacher ne abhi apna UPI ID add nahi kiya hai. Aap apna phone number submit karein — teacher aapse contact karke payment & access unlock kar denge.
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -163,14 +299,14 @@ export function UpgradeModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="enr-ref">
-                UPI / Payment Reference (optional)
+                {hasValidUpi ? 'UPI Transaction ID / 12-Digit UTR' : 'UPI / Payment Reference (optional)'}
               </label>
               <input
                 id="enr-ref"
                 type="text"
                 value={paymentRef}
                 onChange={(e) => setPaymentRef(e.target.value)}
-                placeholder="Enter UTR if already paid, or leave blank for callback"
+                placeholder={hasValidUpi ? 'e.g., 436123456789 (after paying via UPI)' : 'Enter UTR if already paid, or leave blank for callback'}
                 className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
               />
             </div>

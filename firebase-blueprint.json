@@ -86,16 +86,32 @@
     },
     "NoteContent": {
       "title": "Study Note Content",
-      "description": "Protected full text, formulas, shortcuts, and PDF link for a note.",
+      "description": "Protected full text, formulas, shortcuts, external PDF link, and uploaded PDF metadata for a note.",
       "type": "object",
       "properties": {
         "noteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "accessMode": { "type": "string", "enum": ["free", "paid"] },
         "bodyText": { "type": "string", "maxLength": 15000 },
         "downloadUrl": { "type": "string", "maxLength": 400 },
+        "pdfFileName": { "type": "string", "maxLength": 180 },
+        "pdfSizeBytes": { "type": "number" },
+        "pdfChunkCount": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["noteId", "accessMode", "bodyText", "downloadUrl", "updatedAt"]
+    },
+    "NotePdfChunk": {
+      "title": "Study Note PDF Chunk",
+      "description": "Base64 chunk of an uploaded PDF stored under a noteContent document.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accessMode": { "type": "string", "enum": ["free", "paid"] },
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 400000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "accessMode", "index", "data", "updatedAt"]
     },
     "MockTest": {
       "title": "Mock Test",
@@ -187,6 +203,19 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "name", "phone", "exam", "message", "status", "createdAt"]
+    },
+    "PaymentSettings": {
+      "title": "UPI Payment Settings",
+      "description": "Teacher-configured UPI ID and payment instructions shown during paid batch checkout.",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string", "maxLength": 100 },
+        "payeeName": { "type": "string", "maxLength": 80 },
+        "paymentNote": { "type": "string", "maxLength": 250 },
+        "whatsappNumber": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["upiId", "payeeName", "paymentNote", "whatsappNumber", "updatedAt"]
     }
   },
   "firestore": {
@@ -214,6 +243,10 @@
       "schema": { "$ref": "#/entities/NoteContent" },
       "description": "Protected full study notes gated by free mode or Pro access."
     },
+    "/noteContents/{noteId}/pdfChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/NotePdfChunk" },
+      "description": "Uploaded PDF binary chunks protected by the same free/paid access mode as the parent note."
+    },
     "/tests/{testId}": {
       "schema": { "$ref": "#/entities/MockTest" },
       "description": "Public catalog of online mock tests."
@@ -233,6 +266,10 @@
     "/inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/Inquiry" },
       "description": "Callback and demo class inquiries readable only by owner or admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "App payment settings document (/settings/payment) readable by signed-in students and editable only by admin."
     }
   }
 }

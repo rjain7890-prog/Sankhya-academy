@@ -68,6 +68,9 @@ export interface NoteContent {
   accessMode: AccessMode;
   bodyText: string;
   downloadUrl: string;
+  pdfFileName?: string;
+  pdfSizeBytes?: number;
+  pdfChunkCount?: number;
   updatedAt?: unknown;
 }
 
@@ -150,8 +153,35 @@ export interface Inquiry {
   createdAt?: unknown;
 }
 
+export interface PaymentSettings {
+  upiId: string;
+  payeeName: string;
+  paymentNote: string;
+  whatsappNumber: string;
+  updatedAt?: unknown;
+}
+
 export type AppRoute = 'home' | 'classes' | 'notes' | 'tests' | 'dashboard';
 
 export const ADMIN_EMAIL = 'rjain7890@gmail.com';
 export const EXAM_OPTIONS: ExamCategory[] = ['CDS', 'NDA', 'SSC', 'Banking', 'Railway', 'Other'];
 export const TARGET_EXAM_OPTIONS: TargetExam[] = ['CDS', 'NDA', 'SSC', 'Banking', 'Railway', 'All'];
+
+export const UPI_ID_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$/;
+
+export function isValidUpiId(upiId: string): boolean {
+  return UPI_ID_REGEX.test(upiId.trim());
+}
+
+export function buildUpiPayUri(params: {
+  upiId: string;
+  payeeName: string;
+  amount: number;
+  planName: string;
+}): string {
+  const pa = encodeURIComponent(params.upiId.trim());
+  const pn = encodeURIComponent((params.payeeName || 'Sankhya Academy').trim().slice(0, 60));
+  const am = encodeURIComponent(Math.max(0, Number(params.amount) || 0).toFixed(2));
+  const tn = encodeURIComponent((params.planName || 'Sankhya Academy Batch').trim().slice(0, 50));
+  return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+}

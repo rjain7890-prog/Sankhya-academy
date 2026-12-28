@@ -1,4 +1,5 @@
-import { CheckCircle2, Plus, Trash2, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, FileText, Loader2, Plus, QrCode, Trash2, Upload, X, XCircle } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -12,16 +13,27 @@ import {
   fetchAllUsers,
   fetchClassLink,
   fetchNoteContent,
+  fetchPaymentSettings,
   fetchTestPaper,
   markInquiryContacted,
   saveClassWithLink,
   saveNoteWithContent,
+  savePaymentSettings,
   saveTestWithPaper,
   seedStarterCurriculum,
   setStudentProAccess,
 } from '../lib/firestoreApi';
 import {
+  deleteNotePdfChunks,
+  fileToPdfChunks,
+  formatFileSize,
+  uploadNotePdfChunks,
+  validatePdfFile,
+} from '../lib/pdfStorage';
+import {
+  buildUpiPayUri,
   EXAM_OPTIONS,
+  isValidUpiId,
   type AccessMode,
   type ClassItem,
   type ClassType,
@@ -47,7 +59,7 @@ interface TeacherPanelProps {
   onRefreshCatalog: () => Promise<void>;
 }
 
-type Tab = 'classes' | 'notes' | 'tests' | 'students';
+type Tab = 'classes' | 'notes' | 'tests' | 'students' | 'payments';
 
 export function TeacherPanel({
   classes,
@@ -96,6 +108,22 @@ export function TeacherPanel({
   const [noteLang, setNoteLang] = useState<LanguageMode>('Bilingual');
   const [noteBody, setNoteBody] = useState('');
   const [noteDownloadUrl, setNoteDownloadUrl] = useState('');
+  const [notePdfFile, setNotePdfFile] = useState<File | null>(null);
+  const [existingPdfName, setExistingPdfName] = useState('');
+  const [existingPdfSize, setExistingPdfSize] = useState(0);
+  const [existingPdfChunks, setExistingPdfChunks] = useState(0);
+  const [removeExistingPdf, setRemoveExistingPdf] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
+  const [pdfUploadProgress, setPdfUploadProgress] = useState('');
+
+  // UPI / Payment settings state
+  const [upiId, setUpiId] = useState('');
+  const [payeeName, setPayeeName] = useState('Sankhya Academy');
+  const [paymentNote, setPaymentNote] = useState(
+    'Payment karne ke baad 12-digit UTR / Transaction ID enter karke submit karein.'
+  );
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
 
   // Test form state
   const [editingTestId, setEditingTestId] = useState<string | undefined>(undefined);
@@ -120,16 +148,26 @@ export function TeacherPanel({
 
   const loadAdminRecords = useCallback(async () => {
     try {
-      const [enr, usr, att, inq] = await Promise.all([
+      const [enr, usr, att, inq, pay] = await Promise.all([
         fetchAllEnrollments(),
         fetchAllUsers(),
         fetchAllAttemptsAdmin(),
         fetchAllInquiries(),
+        fetchPaymentSettings().catch(() => null),
       ]);
       setEnrollments(enr);
       setStudents(usr);
       setAttempts(att);
       setInquiries(inq);
+      if (pay) {
+        setUpiId(pay.upiId || '');
+        setPayeeName(pay.payeeName || 'Sankhya Academy');
+        setPaymentNote(
+          pay.paymentNote ||
+            'Payment karne ke baad 12-digit UTR / Transaction ID enter karke submit karein.'
+        );
+        setWhatsappNumber(pay.whatsappNumber || '');
+      }
     } catch (err) {
       console.error('Could not load admin records:', err);
     }
@@ -238,6 +276,12 @@ export function TeacherPanel({
     setNotePrice(0);
     setNoteBody('');
     setNoteDownloadUrl('');
+    setNotePdfFile(null);
+    setExistingPdfName('');
+    setExistingPdfSize(0);
+    setExistingPdfChunks(0);
+    setRemoveExistingPdf(false);
+    setPdfUploadProgress('');
   };
 
   const handleEditNote = async (item: StudyNote) => {
@@ -252,21 +296,66 @@ export function TeacherPanel({
     setNotePages(item.pages);
     setNoteReadMins(item.readMins);
     setNoteLang(item.language);
+    setNotePdfFile(null);
+    setRemoveExistingPdf(false);
+    setPdfUploadProgress('');
     try {
       const content = await fetchNoteContent(item.id);
       setNoteBody(content?.bodyText || '');
       setNoteDownloadUrl(content?.downloadUrl || '');
+      setExistingPdfName(content?.pdfFileName || '');
+      setExistingPdfSize(content?.pdfSizeBytes || 0);
+      setExistingPdfChunks(content?.pdfChunkCount || 0);
     } catch {
       setNoteBody('');
       setNoteDownloadUrl('');
+      setExistingPdfName('');
+      setExistingPdfSize(0);
+      setExistingPdfChunks(0);
     }
+  };
+
+  const handlePdfFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const validationError = validatePdfFile(file);
+    if (validationError) {
+      flash(validationError, true);
+      e.target.value = '';
+      return;
+    }
+    setNotePdfFile(file);
+    setRemoveExistingPdf(false);
+    e.target.value = '';
   };
 
   const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    const hasPdfAfterSave =
+      Boolean(notePdfFile) || (!removeExistingPdf && existingPdfChunks > 0) || Boolean(noteDownloadUrl.trim());
+    if (!noteBody.trim() && !hasPdfAfterSave) {
+      flash('Please write note text, upload a PDF file, or paste a PDF link.', true);
+      return;
+    }
+    setSavingNote(true);
+    setPdfUploadProgress('');
     try {
-      await saveNoteWithContent(
+      let pdfFileName = removeExistingPdf ? '' : existingPdfName;
+      let pdfSizeBytes = removeExistingPdf ? 0 : existingPdfSize;
+      let pdfChunkCount = removeExistingPdf ? 0 : existingPdfChunks;
+      let preparedChunks: string[] | null = null;
+
+      if (notePdfFile) {
+        setPdfUploadProgress('Preparing PDF...');
+        const prepared = await fileToPdfChunks(notePdfFile);
+        pdfFileName = prepared.fileName;
+        pdfSizeBytes = prepared.sizeBytes;
+        pdfChunkCount = prepared.chunks.length;
+        preparedChunks = prepared.chunks;
+      }
+
+      const savedId = await saveNoteWithContent(
         user.uid,
         {
           title: noteTitle,
@@ -280,14 +369,56 @@ export function TeacherPanel({
           readMins: noteReadMins,
           language: noteLang,
         },
-        { bodyText: noteBody, downloadUrl: noteDownloadUrl },
+        {
+          bodyText: noteBody,
+          downloadUrl: noteDownloadUrl,
+          pdfFileName,
+          pdfSizeBytes,
+          pdfChunkCount,
+        },
         editingNoteId
       );
+
+      if (preparedChunks) {
+        setPdfUploadProgress(`Uploading PDF (0/${preparedChunks.length})...`);
+        await uploadNotePdfChunks(savedId, noteMode, preparedChunks, (cur, total) => {
+          setPdfUploadProgress(`Uploading PDF (${cur}/${total})...`);
+        });
+      } else if (removeExistingPdf && editingNoteId) {
+        await deleteNotePdfChunks(editingNoteId);
+      }
+
       resetNoteForm();
       await onRefreshCatalog();
-      flash('Study note saved successfully.');
+      flash(preparedChunks ? 'Study note & PDF uploaded successfully.' : 'Study note saved successfully.');
     } catch {
-      flash('Could not save study note. Check that body text is not empty.', true);
+      flash('Could not save study note or upload PDF. Please try again.', true);
+    } finally {
+      setSavingNote(false);
+      setPdfUploadProgress('');
+    }
+  };
+
+  const handleSavePaymentSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedUpi = upiId.trim();
+    if (trimmedUpi && !isValidUpiId(trimmedUpi)) {
+      flash('Please enter a valid UPI ID (example: yourname@okicici or 9876543210@ybl).', true);
+      return;
+    }
+    setSavingPayment(true);
+    try {
+      await savePaymentSettings({
+        upiId: trimmedUpi,
+        payeeName: payeeName.trim() || 'Sankhya Academy',
+        paymentNote: paymentNote.trim(),
+        whatsappNumber: whatsappNumber.trim(),
+      });
+      flash('UPI payment settings saved. Students can now pay directly via UPI.');
+    } catch {
+      flash('Could not save UPI settings. Please try again.', true);
+    } finally {
+      setSavingPayment(false);
     }
   };
 
@@ -443,6 +574,7 @@ export function TeacherPanel({
             { id: 'notes', label: 'Manage Notes' },
             { id: 'tests', label: 'Manage Tests' },
             { id: 'students', label: `Students & Requests (${pendingEnrollments})` },
+            { id: 'payments', label: 'UPI Settings' },
           ] as const
         ).map((item) => (
           <button
@@ -740,25 +872,96 @@ export function TeacherPanel({
               />
             </div>
             <textarea
-              required
-              rows={6}
-              placeholder="Write complete formulas, shortcuts, and solved examples here..."
+              rows={5}
+              placeholder="Write formulas, shortcuts, or summary text (optional if PDF is attached)..."
               value={noteBody}
               onChange={(e) => setNoteBody(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg font-mono"
             />
+
+            {/* Direct PDF Upload */}
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-600 rounded-lg space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400" />
+                  Upload PDF File (max 5 MB)
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-blue-400 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition-colors">
+                  <Upload className="w-3.5 h-3.5" />
+                  Choose PDF
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={handlePdfFileChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {notePdfFile ? (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {notePdfFile.name}
+                    </p>
+                    <p className="text-[11px] text-[#047857] dark:text-emerald-400 font-mono">
+                      Ready to upload · {formatFileSize(notePdfFile.size)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotePdfFile(null)}
+                    aria-label="Remove selected PDF"
+                    className="p-1 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : !removeExistingPdf && existingPdfChunks > 0 ? (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {existingPdfName || 'Attached PDF'}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      Currently uploaded · {formatFileSize(existingPdfSize)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRemoveExistingPdf(true)}
+                    className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline shrink-0"
+                  >
+                    Remove PDF
+                  </button>
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {removeExistingPdf
+                    ? 'Attached PDF will be removed when you click Update Note.'
+                    : 'Students can preview & download this PDF right inside the app (Free/Paid protected).'}
+                </p>
+              )}
+            </div>
+
             <input
               type="url"
-              placeholder="Optional PDF Download URL (https://...)"
+              placeholder="Or paste large PDF Google Drive URL (optional, https://...)"
               value={noteDownloadUrl}
               onChange={(e) => setNoteDownloadUrl(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <button
               type="submit"
-              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg"
+              disabled={savingNote}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg"
             >
-              {editingNoteId ? 'Update Note' : 'Publish Note'}
+              {savingNote && <Loader2 className="w-4 h-4 animate-spin" />}
+              {savingNote
+                ? pdfUploadProgress || 'Saving note...'
+                : editingNoteId
+                ? 'Update Note'
+                : 'Publish Note'}
             </button>
           </form>
 
@@ -1237,6 +1440,136 @@ export function TeacherPanel({
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {/* TAB 5: UPI & Payment Settings */}
+      {tab === 'payments' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={(e) => void handleSavePaymentSettings(e)}
+            className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+          >
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Direct UPI Payment Setup</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Apna UPI ID yahan save karein. Jab students koi paid class, note ya test buy karenge, unhe aapka UPI QR code, Copy UPI ID, aur direct PhonePe / GPay / Paytm pay button dikhega.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="upi-id-input">
+                Your UPI ID
+              </label>
+              <input
+                id="upi-id-input"
+                type="text"
+                placeholder="e.g., yourname@okicici or 9876543210@ybl"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                className="w-full px-3 py-2.5 text-sm font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              />
+              {upiId.trim().length > 0 && !isValidUpiId(upiId) && (
+                <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                  Format invalid — example: name@okhdfcbank, name@paytm, 9876543210@ybl
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="payee-name-input">
+                  Payee / Academy Name
+                </label>
+                <input
+                  id="payee-name-input"
+                  type="text"
+                  maxLength={80}
+                  placeholder="Sankhya Academy"
+                  value={payeeName}
+                  onChange={(e) => setPayeeName(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="wa-num-input">
+                  WhatsApp Number (optional)
+                </label>
+                <input
+                  id="wa-num-input"
+                  type="tel"
+                  maxLength={20}
+                  placeholder="9876543210"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="pay-note-input">
+                Payment Instructions for Students
+              </label>
+              <textarea
+                id="pay-note-input"
+                rows={3}
+                maxLength={250}
+                placeholder="Payment karne ke baad 12-digit UTR / Transaction ID enter karke submit karein."
+                value={paymentNote}
+                onChange={(e) => setPaymentNote(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingPayment}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg"
+            >
+              {savingPayment && <Loader2 className="w-4 h-4 animate-spin" />}
+              {savingPayment ? 'Saving...' : 'Save UPI Settings'}
+            </button>
+          </form>
+
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-[#1D4ED8] dark:text-blue-400" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Student Checkout Preview</h3>
+            </div>
+
+            {isValidUpiId(upiId) ? (
+              <div className="p-5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl flex flex-col items-center text-center gap-3">
+                <div className="bg-white p-3 rounded-lg border border-slate-200">
+                  <QRCodeSVG
+                    value={buildUpiPayUri({
+                      upiId,
+                      payeeName: payeeName || 'Sankhya Academy',
+                      amount: 499,
+                      planName: 'Paid Batch Sample',
+                    })}
+                    size={156}
+                    level="M"
+                  />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {payeeName || 'Sankhya Academy'}
+                  </p>
+                  <p className="text-xs font-mono text-[#047857] dark:text-emerald-400 mt-0.5">{upiId.trim()}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+                    Sample QR shown for ₹499. Actual item amount automatically updates for every paid class, note, or test.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-6 bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl text-center">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Enter a valid UPI ID on the left to preview the live scannable QR code that students will see.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -62,6 +62,11 @@ service cloud.firestore {
       return val in ['free', 'paid'];
     }
 
+    function isValidOptionalUpiId(val) {
+      return val is string && val.size() <= 100
+        && (val.size() == 0 || val.matches('^[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z]{2,32}$'));
+    }
+
     // --- Validation Blueprints ---
     function isValidUser(data) {
       return data.keys().hasAll([
@@ -148,11 +153,37 @@ service cloud.firestore {
 
     function isValidNoteContent(data) {
       return data.keys().hasAll(['noteId', 'accessMode', 'bodyText', 'downloadUrl', 'updatedAt'])
-        && data.keys().hasOnly(['noteId', 'accessMode', 'bodyText', 'downloadUrl', 'updatedAt'])
+        && data.keys().hasOnly([
+          'noteId', 'accessMode', 'bodyText', 'downloadUrl',
+          'pdfFileName', 'pdfSizeBytes', 'pdfChunkCount', 'updatedAt'
+        ])
         && isValidId(data.noteId)
         && isValidAccessMode(data.accessMode)
         && isValidString(data.bodyText, 1, 15000)
         && isValidOptionalUrl(data.downloadUrl)
+        && (!('pdfFileName' in data) || isValidString(data.pdfFileName, 0, 180))
+        && (!('pdfSizeBytes' in data) || (data.pdfSizeBytes is number && data.pdfSizeBytes >= 0 && data.pdfSizeBytes <= 5242880))
+        && (!('pdfChunkCount' in data) || (data.pdfChunkCount is number && data.pdfChunkCount >= 0 && data.pdfChunkCount <= 25))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotePdfChunk(data) {
+      return data.keys().hasAll(['noteId', 'accessMode', 'index', 'data', 'updatedAt'])
+        && data.keys().hasOnly(['noteId', 'accessMode', 'index', 'data', 'updatedAt'])
+        && isValidId(data.noteId)
+        && isValidAccessMode(data.accessMode)
+        && data.index is number && data.index >= 0 && data.index <= 24
+        && isValidString(data.data, 1, 400000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll(['upiId', 'payeeName', 'paymentNote', 'whatsappNumber', 'updatedAt'])
+        && data.keys().hasOnly(['upiId', 'payeeName', 'paymentNote', 'whatsappNumber', 'updatedAt'])
+        && isValidOptionalUpiId(data.upiId)
+        && isValidString(data.payeeName, 0, 80)
+        && isValidString(data.paymentNote, 0, 250)
+        && isValidString(data.whatsappNumber, 0, 20)
         && data.updatedAt is timestamp;
     }
 
@@ -381,9 +412,36 @@ service cloud.firestore {
         && incoming().noteId == existing().noteId
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'accessMode', 'bodyText', 'downloadUrl', 'updatedAt'
+          'accessMode', 'bodyText', 'downloadUrl',
+          'pdfFileName', 'pdfSizeBytes', 'pdfChunkCount', 'updatedAt'
         ]);
       allow delete: if isValidId(noteId) && isAdmin();
+
+      match /pdfChunks/{chunkId} {
+        allow get: if isValidId(noteId) && isValidId(chunkId) && (
+          existing().accessMode == 'free'
+          || (isSignedIn() && (isAdmin() || hasProAccess()))
+        );
+        allow list: if existing().accessMode == 'free'
+          || (isSignedIn() && (isAdmin() || hasProAccess()));
+        allow create: if isValidId(noteId)
+          && isValidId(chunkId)
+          && isAdmin()
+          && isValidNotePdfChunk(incoming())
+          && incoming().noteId == noteId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(noteId)
+          && isValidId(chunkId)
+          && isAdmin()
+          && isValidNotePdfChunk(incoming())
+          && incoming().noteId == existing().noteId
+          && incoming().index == existing().index
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'accessMode', 'data', 'updatedAt'
+          ]);
+        allow delete: if isValidId(noteId) && isValidId(chunkId) && isAdmin();
+      }
     }
 
     match /tests/{testId} {
@@ -479,6 +537,17 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
       allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'payment' && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId)
+        && settingId == 'payment'
+        && isAdmin()
+        && isValidPaymentSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

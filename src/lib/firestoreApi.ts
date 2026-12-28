@@ -25,6 +25,7 @@ import type {
   Inquiry,
   MockTest,
   NoteContent,
+  PaymentSettings,
   StudyNote,
   TargetExam,
   TestAttempt,
@@ -32,6 +33,7 @@ import type {
   UserProfile,
 } from '../types/models';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { deleteNotePdfChunks, syncNotePdfChunksAccessMode } from './pdfStorage';
 
 function clip(value: string, max: number): string {
   return value.trim().slice(0, max);
@@ -289,6 +291,9 @@ export async function seedStarterCurriculum(adminUid: string): Promise<void> {
         accessMode: item.meta.accessMode,
         bodyText: item.content.bodyText,
         downloadUrl: item.content.downloadUrl,
+        pdfFileName: '',
+        pdfSizeBytes: 0,
+        pdfChunkCount: 0,
         updatedAt: serverTimestamp(),
       });
     }
@@ -402,10 +407,19 @@ export async function deleteClassWithLink(id: string): Promise<void> {
 export async function saveNoteWithContent(
   adminUid: string,
   meta: Omit<StudyNote, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
-  content: { bodyText: string; downloadUrl: string },
+  content: {
+    bodyText: string;
+    downloadUrl: string;
+    pdfFileName?: string;
+    pdfSizeBytes?: number;
+    pdfChunkCount?: number;
+  },
   existingId?: string
 ): Promise<string> {
   const id = existingId || makeSlugId('note');
+  const pdfFileName = clip(content.pdfFileName || '', 180);
+  const pdfSizeBytes = Math.max(0, Math.min(5 * 1024 * 1024, Math.round(Number(content.pdfSizeBytes) || 0)));
+  const pdfChunkCount = Math.max(0, Math.min(25, Math.round(Number(content.pdfChunkCount) || 0)));
   try {
     const batch = writeBatch(db);
     if (existingId) {
@@ -439,14 +453,24 @@ export async function saveNoteWithContent(
         updatedAt: serverTimestamp(),
       });
     }
+    const fallbackBody =
+      pdfChunkCount > 0 || content.downloadUrl.trim()
+        ? 'PDF study note attached — preview or download the PDF below.'
+        : 'Notes content coming soon.';
     batch.set(doc(db, 'noteContents', id), {
       noteId: id,
       accessMode: meta.accessMode,
-      bodyText: clip(content.bodyText, 15000) || 'Notes content coming soon.',
+      bodyText: clip(content.bodyText, 15000) || fallbackBody,
       downloadUrl: clip(content.downloadUrl, 400),
+      pdfFileName,
+      pdfSizeBytes,
+      pdfChunkCount,
       updatedAt: serverTimestamp(),
     });
     await batch.commit();
+    if (existingId && pdfChunkCount > 0) {
+      await syncNotePdfChunksAccessMode(id, meta.accessMode);
+    }
     return id;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `notes/${id}`);
@@ -455,6 +479,7 @@ export async function saveNoteWithContent(
 
 export async function deleteNoteWithContent(id: string): Promise<void> {
   try {
+    await deleteNotePdfChunks(id);
     const batch = writeBatch(db);
     batch.delete(doc(db, 'notes', id));
     batch.delete(doc(db, 'noteContents', id));
@@ -618,5 +643,43 @@ export async function markInquiryContacted(inquiryId: string): Promise<void> {
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `inquiries/${inquiryId}`);
+  }
+}
+
+// --- Payment / UPI Settings ---
+
+export async function fetchPaymentSettings(): Promise<PaymentSettings | null> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'payment'));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Partial<PaymentSettings>;
+    return {
+      upiId: data.upiId || '',
+      payeeName: data.payeeName || 'Sankhya Academy',
+      paymentNote: data.paymentNote || '',
+      whatsappNumber: data.whatsappNumber || '',
+      updatedAt: data.updatedAt,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, 'settings/payment');
+  }
+}
+
+export async function savePaymentSettings(payload: {
+  upiId: string;
+  payeeName: string;
+  paymentNote: string;
+  whatsappNumber: string;
+}): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'payment'), {
+      upiId: clip(payload.upiId, 100),
+      payeeName: clip(payload.payeeName, 80) || 'Sankhya Academy',
+      paymentNote: clip(payload.paymentNote, 250),
+      whatsappNumber: clip(payload.whatsappNumber.replace(/[^\d+\s-]/g, ''), 20),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'settings/payment');
   }
 }

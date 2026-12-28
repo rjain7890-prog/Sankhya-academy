@@ -21,9 +21,9 @@ export function ImageWithFallback({
       <div
         role="img"
         aria-label={alt}
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-500 p-6 ${className}`}
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 text-slate-500 dark:text-slate-400 p-6 ${className}`}
       >
-        <BookOpen className="w-8 h-8 mb-2 text-[#1D4ED8]/60" />
+        <BookOpen className="w-8 h-8 mb-2 text-[#1D4ED8]/60 dark:text-blue-400/70" />
         <span className="text-xs font-medium text-center">{fallbackLabel || alt}</span>
       </div>
     );

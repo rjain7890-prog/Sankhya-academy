@@ -85,9 +85,9 @@ export function AuthModal() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs p-4"
     >
-      <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 sm:p-7 max-h-[92vh] overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-md w-full p-6 sm:p-7 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div className="flex items-center gap-3">
             <img
@@ -96,35 +96,35 @@ export function AuthModal() {
               className="w-9 h-9 rounded-lg object-cover shrink-0"
             />
             <div>
-              <h2 id="auth-modal-title" className="text-lg font-bold text-slate-900">
+              <h2 id="auth-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 {tab === 'signin'
                   ? 'Sign In'
                   : tab === 'signup'
                   ? 'Create Student Account'
                   : 'Reset Password'}
               </h2>
-              <p className="text-xs text-slate-500">Sankhya Academy</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Sankhya Academy</p>
             </div>
           </div>
           <button
             type="button"
             onClick={closeAuthModal}
             aria-label="Close sign in dialog"
-            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {tab !== 'reset' && (
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg mb-5">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mb-5">
             <button
               type="button"
               onClick={() => switchTab('signin')}
               className={`py-2 text-xs font-semibold rounded-md transition-colors ${
                 tab === 'signin'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Sign In
@@ -134,8 +134,8 @@ export function AuthModal() {
               onClick={() => switchTab('signup')}
               className={`py-2 text-xs font-semibold rounded-md transition-colors ${
                 tab === 'signup'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Create Account
@@ -146,7 +146,7 @@ export function AuthModal() {
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           {tab === 'signup' && (
             <div>
-              <label htmlFor="auth-name" className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label htmlFor="auth-name" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Full Name
               </label>
               <input
@@ -156,13 +156,13 @@ export function AuthModal() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter your full name"
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label htmlFor="auth-email" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               Email Address
             </label>
             <input
@@ -173,21 +173,21 @@ export function AuthModal() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+              className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
             />
           </div>
 
           {tab !== 'reset' && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="auth-password" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="auth-password" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Password
                 </label>
                 {tab === 'signin' && (
                   <button
                     type="button"
                     onClick={() => switchTab('reset')}
-                    className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                    className="text-xs font-medium text-[#1D4ED8] dark:text-blue-400 hover:underline"
                   >
                     Forgot password?
                   </button>
@@ -202,13 +202,13 @@ export function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={tab === 'signup' ? 'At least 6 characters' : 'Enter password'}
-                  className="w-full pl-3.5 pr-10 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                  className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((p) => !p)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-900"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -217,12 +217,12 @@ export function AuthModal() {
           )}
 
           {error && (
-            <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 leading-relaxed">
+            <p className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2 leading-relaxed">
               {error}
             </p>
           )}
           {info && (
-            <p className="text-xs font-medium text-[#047857] bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 leading-relaxed">
+            <p className="text-xs font-medium text-[#047857] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg px-3 py-2 leading-relaxed">
               {info}
             </p>
           )}
@@ -230,7 +230,7 @@ export function AuthModal() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] disabled:opacity-60 rounded-lg transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors"
           >
             <Mail className="w-4 h-4" />
             {busy
@@ -246,7 +246,7 @@ export function AuthModal() {
             <button
               type="button"
               onClick={() => switchTab('signin')}
-              className="w-full text-xs font-medium text-slate-600 hover:text-slate-900"
+              className="w-full text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
             >
               Back to Sign In
             </button>
@@ -256,16 +256,16 @@ export function AuthModal() {
         {tab !== 'reset' && (
           <>
             <div className="flex items-center gap-3 my-5">
-              <div className="flex-1 h-px bg-slate-200" />
-              <span className="text-xs text-slate-400">or</span>
-              <div className="flex-1 h-px bg-slate-200" />
+              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-800" />
+              <span className="text-xs text-slate-400 dark:text-slate-500">or</span>
+              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-800" />
             </div>
 
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleGoogle()}
-              className="w-full py-2.5 px-4 text-sm font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 rounded-lg transition-colors"
+              className="w-full py-2.5 px-4 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 rounded-lg transition-colors"
             >
               Continue with Google (Browser)
             </button>

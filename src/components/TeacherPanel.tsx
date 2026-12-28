@@ -372,13 +372,13 @@ export function TeacherPanel({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
         <div>
-          <p className="text-xs font-medium text-[#1D4ED8] mb-1">Teacher Admin Studio</p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <p className="text-xs font-medium text-[#1D4ED8] dark:text-blue-400 mb-1">Teacher Admin Studio</p>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Manage Classes, Notes & Tests
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             Add or edit content in Free or Paid mode, build mock tests, and approve student enrollments.
           </p>
         </div>
@@ -388,7 +388,7 @@ export function TeacherPanel({
             type="button"
             disabled={seeding}
             onClick={() => void handleSeed()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Upload className="w-4 h-4" />
             {seeding ? 'Publishing...' : 'Publish Starter Curriculum to Database'}
@@ -397,46 +397,46 @@ export function TeacherPanel({
       </div>
 
       {statusMsg && (
-        <div className="px-4 py-3 text-sm font-medium text-[#047857] bg-emerald-50 border border-emerald-200 rounded-lg">
+        <div className="px-4 py-3 text-sm font-medium text-[#047857] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
           {statusMsg}
         </div>
       )}
       {errorMsg && (
-        <div className="px-4 py-3 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg">
+        <div className="px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg">
           {errorMsg}
         </div>
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 border border-slate-200 rounded-xl bg-white divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
+      <div className="grid grid-cols-2 lg:grid-cols-5 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800 overflow-hidden">
         <div className="p-4">
-          <p className="text-xs text-slate-500">Classes</p>
-          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">{classes.length}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Classes</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">{classes.length}</p>
         </div>
         <div className="p-4">
-          <p className="text-xs text-slate-500">Study Notes</p>
-          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">{notes.length}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Study Notes</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">{notes.length}</p>
         </div>
         <div className="p-4">
-          <p className="text-xs text-slate-500">Mock Tests</p>
-          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">{tests.length}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Mock Tests</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">{tests.length}</p>
         </div>
         <div className="p-4">
-          <p className="text-xs text-slate-500">Pending Requests</p>
-          <p className="font-mono tabular-nums text-xl font-semibold text-[#B45309]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Pending Requests</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-[#B45309] dark:text-amber-400">
             {pendingEnrollments}
           </p>
         </div>
         <div className="p-4">
-          <p className="text-xs text-slate-500">Test Attempts</p>
-          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Test Attempts</p>
+          <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-slate-100">
             {attempts.length}
           </p>
         </div>
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
         {(
           [
             { id: 'classes', label: 'Manage Classes' },
@@ -450,7 +450,9 @@ export function TeacherPanel({
             type="button"
             onClick={() => setTab(item.id)}
             className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              tab === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              tab === item.id
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             {item.label}
@@ -463,14 +465,14 @@ export function TeacherPanel({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={(e) => void handleSaveClass(e)}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 {editingClassId ? 'Edit Class' : 'Add New Class'}
               </h2>
               {editingClassId && (
-                <button type="button" onClick={resetClassForm} className="text-xs text-slate-500 hover:underline">
+                <button type="button" onClick={resetClassForm} className="text-xs text-slate-500 dark:text-slate-400 hover:underline">
                   Cancel edit
                 </button>
               )}
@@ -482,20 +484,20 @@ export function TeacherPanel({
               placeholder="Class title (e.g., CDS Geometry Live Batch)"
               value={clsTitle}
               onChange={(e) => setClsTitle(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <textarea
               rows={2}
               placeholder="Short description for students"
               value={clsDesc}
               onChange={(e) => setClsDesc(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <div className="grid grid-cols-2 gap-3">
               <select
                 value={clsExam}
                 onChange={(e) => setClsExam(e.target.value as ExamCategory)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 {EXAM_OPTIONS.map((ex) => (
                   <option key={ex} value={ex}>{ex}</option>
@@ -504,7 +506,7 @@ export function TeacherPanel({
               <select
                 value={clsSubject}
                 onChange={(e) => setClsSubject(e.target.value as SubjectType)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="Maths">Maths</option>
                 <option value="Reasoning">Reasoning</option>
@@ -515,7 +517,7 @@ export function TeacherPanel({
               <select
                 value={clsMode}
                 onChange={(e) => setClsMode(e.target.value as AccessMode)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="free">Free</option>
                 <option value="paid">Paid</option>
@@ -527,12 +529,12 @@ export function TeacherPanel({
                 value={clsPrice}
                 onChange={(e) => setClsPrice(Number(e.target.value))}
                 placeholder="Price ₹"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-400 dark:disabled:text-slate-500"
               />
               <select
                 value={clsType}
                 onChange={(e) => setClsType(e.target.value as ClassType)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="live">Live</option>
                 <option value="recorded">Recorded</option>
@@ -545,7 +547,7 @@ export function TeacherPanel({
                 placeholder="Schedule (e.g., Mon-Fri 7 PM)"
                 value={clsSchedule}
                 onChange={(e) => setClsSchedule(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
               <input
                 type="number"
@@ -554,7 +556,7 @@ export function TeacherPanel({
                 value={clsDuration}
                 onChange={(e) => setClsDuration(Number(e.target.value))}
                 placeholder="Minutes"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
             </div>
             <input
@@ -563,49 +565,49 @@ export function TeacherPanel({
               placeholder="Topic (e.g., Trigonometry)"
               value={clsTopic}
               onChange={(e) => setClsTopic(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <input
               type="url"
               placeholder="Live Meeting URL (https://meet.google.com/...)"
               value={clsMeetUrl}
               onChange={(e) => setClsMeetUrl(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <input
               type="url"
               placeholder="Recording Video URL (https://youtube.com/...)"
               value={clsRecUrl}
               onChange={(e) => setClsRecUrl(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <button
               type="submit"
-              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg"
+              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg"
             >
               {editingClassId ? 'Update Class' : 'Publish Class'}
             </button>
           </form>
 
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">Published Classes</h2>
-            <div className="divide-y divide-slate-200">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Published Classes</h2>
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {classes.map((item) => (
                 <div key={item.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {item.exam} · {item.subject} ·{' '}
-                      <span className={item.accessMode === 'free' ? 'text-[#047857] font-semibold' : 'text-[#B45309] font-semibold'}>
+                      <span className={item.accessMode === 'free' ? 'text-[#047857] dark:text-emerald-400 font-semibold' : 'text-[#B45309] dark:text-amber-400 font-semibold'}>
                         {item.accessMode === 'free' ? 'Free' : `Paid ₹${item.price}`}
                       </span>
                     </p>
-                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => void handleEditClass(item)}
-                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg"
                     >
                       Edit
                     </button>
@@ -618,7 +620,7 @@ export function TeacherPanel({
                           flash('Class deleted.');
                         }}
                         aria-label={`Delete ${item.title}`}
-                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                        className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -636,14 +638,14 @@ export function TeacherPanel({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={(e) => void handleSaveNote(e)}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 {editingNoteId ? 'Edit Study Note' : 'Add Study Note'}
               </h2>
               {editingNoteId && (
-                <button type="button" onClick={resetNoteForm} className="text-xs text-slate-500 hover:underline">
+                <button type="button" onClick={resetNoteForm} className="text-xs text-slate-500 dark:text-slate-400 hover:underline">
                   Cancel edit
                 </button>
               )}
@@ -655,20 +657,20 @@ export function TeacherPanel({
               placeholder="Note title (e.g., Ratio & Proportion Formula Sheet)"
               value={noteTitle}
               onChange={(e) => setNoteTitle(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <textarea
               rows={2}
               placeholder="Short summary"
               value={noteSummary}
               onChange={(e) => setNoteSummary(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <div className="grid grid-cols-2 gap-3">
               <select
                 value={noteExam}
                 onChange={(e) => setNoteExam(e.target.value as ExamCategory)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 {EXAM_OPTIONS.map((ex) => (
                   <option key={ex} value={ex}>{ex}</option>
@@ -677,7 +679,7 @@ export function TeacherPanel({
               <select
                 value={noteSubject}
                 onChange={(e) => setNoteSubject(e.target.value as NoteSubject)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="Maths">Maths</option>
                 <option value="Reasoning">Reasoning</option>
@@ -687,7 +689,7 @@ export function TeacherPanel({
               <select
                 value={noteMode}
                 onChange={(e) => setNoteMode(e.target.value as AccessMode)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="free">Free</option>
                 <option value="paid">Paid</option>
@@ -699,12 +701,12 @@ export function TeacherPanel({
                 value={notePrice}
                 onChange={(e) => setNotePrice(Number(e.target.value))}
                 placeholder="Price ₹"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-400 dark:disabled:text-slate-500"
               />
               <select
                 value={noteLang}
                 onChange={(e) => setNoteLang(e.target.value as LanguageMode)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="Bilingual">Bilingual</option>
                 <option value="English">English</option>
@@ -718,7 +720,7 @@ export function TeacherPanel({
                 placeholder="Topic"
                 value={noteTopic}
                 onChange={(e) => setNoteTopic(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
               <input
                 type="number"
@@ -726,7 +728,7 @@ export function TeacherPanel({
                 value={notePages}
                 onChange={(e) => setNotePages(Number(e.target.value))}
                 placeholder="Pages"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
               <input
                 type="number"
@@ -734,7 +736,7 @@ export function TeacherPanel({
                 value={noteReadMins}
                 onChange={(e) => setNoteReadMins(Number(e.target.value))}
                 placeholder="Read mins"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
             </div>
             <textarea
@@ -743,42 +745,42 @@ export function TeacherPanel({
               placeholder="Write complete formulas, shortcuts, and solved examples here..."
               value={noteBody}
               onChange={(e) => setNoteBody(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg font-mono"
             />
             <input
               type="url"
               placeholder="Optional PDF Download URL (https://...)"
               value={noteDownloadUrl}
               onChange={(e) => setNoteDownloadUrl(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <button
               type="submit"
-              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg"
+              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg"
             >
               {editingNoteId ? 'Update Note' : 'Publish Note'}
             </button>
           </form>
 
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">Published Study Notes</h2>
-            <div className="divide-y divide-slate-200">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Published Study Notes</h2>
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {notes.map((item) => (
                 <div key={item.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {item.exam} · {item.subject} · {item.language} ·{' '}
-                      <span className={item.accessMode === 'free' ? 'text-[#047857] font-semibold' : 'text-[#B45309] font-semibold'}>
+                      <span className={item.accessMode === 'free' ? 'text-[#047857] dark:text-emerald-400 font-semibold' : 'text-[#B45309] dark:text-amber-400 font-semibold'}>
                         {item.accessMode === 'free' ? 'Free' : `Paid ₹${item.price}`}
                       </span>
                     </p>
-                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleEditNote(item)}
-                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg"
                     >
                       Edit
                     </button>
@@ -791,7 +793,7 @@ export function TeacherPanel({
                           flash('Study note deleted.');
                         }}
                         aria-label={`Delete ${item.title}`}
-                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                        className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -809,14 +811,14 @@ export function TeacherPanel({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={(e) => void handleSaveTest(e)}
-            className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 {editingTestId ? 'Edit Mock Test' : 'Create Online Mock Test'}
               </h2>
               {editingTestId && (
-                <button type="button" onClick={resetTestForm} className="text-xs text-slate-500 hover:underline">
+                <button type="button" onClick={resetTestForm} className="text-xs text-slate-500 dark:text-slate-400 hover:underline">
                   Cancel edit
                 </button>
               )}
@@ -829,12 +831,12 @@ export function TeacherPanel({
                 placeholder="Test title"
                 value={testTitle}
                 onChange={(e) => setTestTitle(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
               <select
                 value={testExam}
                 onChange={(e) => setTestExam(e.target.value as ExamCategory)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 {EXAM_OPTIONS.map((ex) => (
                   <option key={ex} value={ex}>{ex}</option>
@@ -846,13 +848,13 @@ export function TeacherPanel({
               placeholder="Test instructions or syllabus scope"
               value={testDesc}
               onChange={(e) => setTestDesc(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
             />
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <select
                 value={testSubject}
                 onChange={(e) => setTestSubject(e.target.value as TestSubject)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="Maths">Maths</option>
                 <option value="Reasoning">Reasoning</option>
@@ -861,7 +863,7 @@ export function TeacherPanel({
               <select
                 value={testMode}
                 onChange={(e) => setTestMode(e.target.value as AccessMode)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
               >
                 <option value="free">Free</option>
                 <option value="paid">Paid</option>
@@ -873,7 +875,7 @@ export function TeacherPanel({
                 value={testPrice}
                 onChange={(e) => setTestPrice(Number(e.target.value))}
                 placeholder="₹ Price"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-400 dark:disabled:text-slate-500"
               />
               <input
                 type="number"
@@ -882,7 +884,7 @@ export function TeacherPanel({
                 value={testDuration}
                 onChange={(e) => setTestDuration(Number(e.target.value))}
                 placeholder="Mins"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
               <input
                 type="number"
@@ -892,13 +894,13 @@ export function TeacherPanel({
                 value={testNegative}
                 onChange={(e) => setTestNegative(Number(e.target.value))}
                 placeholder="Neg mark"
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
             </div>
 
-            <div className="space-y-4 pt-3 border-t border-slate-200">
+            <div className="space-y-4 pt-3 border-t border-slate-200 dark:border-slate-800">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Questions ({testQuestions.length})
                 </h3>
                 <button
@@ -916,7 +918,7 @@ export function TeacherPanel({
                       },
                     ])
                   }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-[#1D4ED8]/10 hover:bg-[#1D4ED8]/15 rounded-lg"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-blue-400 bg-[#1D4ED8]/10 dark:bg-blue-500/20 hover:bg-[#1D4ED8]/15 dark:hover:bg-blue-500/30 rounded-lg"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Question
@@ -924,16 +926,16 @@ export function TeacherPanel({
               </div>
 
               {testQuestions.map((q, idx) => (
-                <div key={q.id} className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+                <div key={q.id} className="p-4 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-semibold text-slate-700">Q{idx + 1}</span>
+                    <span className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">Q{idx + 1}</span>
                     {testQuestions.length > 1 && (
                       <button
                         type="button"
                         onClick={() =>
                           setTestQuestions((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="text-xs text-red-600 hover:underline"
+                        className="text-xs text-red-600 dark:text-red-400 hover:underline"
                       >
                         Remove
                       </button>
@@ -949,7 +951,7 @@ export function TeacherPanel({
                       next[idx] = { ...q, prompt: e.target.value };
                       setTestQuestions(next);
                     }}
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {q.options.map((opt, optIdx) => (
@@ -971,7 +973,7 @@ export function TeacherPanel({
                           next[idx] = { ...q, options: opts };
                           setTestQuestions(next);
                         }}
-                        className="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg"
+                        className="px-3 py-1.5 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
                       />
                     ))}
                   </div>
@@ -983,7 +985,7 @@ export function TeacherPanel({
                         next[idx] = { ...q, correctIndex: Number(e.target.value) };
                         setTestQuestions(next);
                       }}
-                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"
+                      className="px-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
                     >
                       <option value={0}>Correct: A</option>
                       <option value={1}>Correct: B</option>
@@ -1001,7 +1003,7 @@ export function TeacherPanel({
                         setTestQuestions(next);
                       }}
                       placeholder="Marks"
-                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"
+                      className="px-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
                     />
                   </div>
                   <input
@@ -1013,7 +1015,7 @@ export function TeacherPanel({
                       next[idx] = { ...q, explanation: e.target.value };
                       setTestQuestions(next);
                     }}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"
+                    className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg"
                   />
                 </div>
               ))}
@@ -1021,31 +1023,31 @@ export function TeacherPanel({
 
             <button
               type="submit"
-              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg"
+              className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg"
             >
               {editingTestId ? 'Update Mock Test' : 'Publish Mock Test'}
             </button>
           </form>
 
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">Published Tests</h2>
-            <div className="divide-y divide-slate-200">
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Published Tests</h2>
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {tests.map((item) => (
                 <div key={item.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {item.exam} · {item.questionCount} Qs ·{' '}
-                      <span className={item.accessMode === 'free' ? 'text-[#047857] font-semibold' : 'text-[#B45309] font-semibold'}>
+                      <span className={item.accessMode === 'free' ? 'text-[#047857] dark:text-emerald-400 font-semibold' : 'text-[#B45309] dark:text-amber-400 font-semibold'}>
                         {item.accessMode === 'free' ? 'Free' : `Paid ₹${item.price}`}
                       </span>
                     </p>
-                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleEditTest(item)}
-                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg"
                     >
                       Edit
                     </button>
@@ -1058,7 +1060,7 @@ export function TeacherPanel({
                           flash('Mock test deleted.');
                         }}
                         aria-label={`Delete ${item.title}`}
-                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
+                        className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1074,23 +1076,23 @@ export function TeacherPanel({
       {/* TAB 4: Students, Enrollments & Inquiries */}
       {tab === 'students' && (
         <div className="space-y-6">
-          <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Paid Enrollment Requests</h2>
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Paid Enrollment Requests</h2>
             {enrollments.length === 0 ? (
-              <p className="text-sm text-slate-500">No enrollment requests yet.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">No enrollment requests yet.</p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
                 {enrollments.map((enr) => (
                   <div key={enr.id} className="py-4 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        {enr.userName} · <span className="text-[#1D4ED8]">{enr.planName}</span>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {enr.userName} · <span className="text-[#1D4ED8] dark:text-blue-400">{enr.planName}</span>
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {enr.userEmail} · Phone: {enr.phone} · Exam: {enr.exam} · ₹{enr.amount}
                         {enr.paymentRef ? ` · Ref: ${enr.paymentRef}` : ''}
                       </p>
-                      {enr.note && <p className="text-xs text-slate-600 mt-1">{enr.note}</p>}
+                      {enr.note && <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{enr.note}</p>}
                     </div>
                     <div className="flex items-center gap-2">
                       {enr.status === 'pending' ? (
@@ -1102,7 +1104,7 @@ export function TeacherPanel({
                               await loadAdminRecords();
                               flash(`Approved ${enr.userName} and unlocked Paid Pro access.`);
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-emerald-800 rounded-lg"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-emerald-800 dark:hover:bg-emerald-600 rounded-lg"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Approve & Unlock
@@ -1114,7 +1116,7 @@ export function TeacherPanel({
                               await loadAdminRecords();
                               flash(`Marked request rejected.`);
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-lg"
                           >
                             <XCircle className="w-3.5 h-3.5" />
                             Reject
@@ -1123,7 +1125,7 @@ export function TeacherPanel({
                       ) : (
                         <span
                           className={`text-xs font-semibold ${
-                            enr.status === 'approved' ? 'text-[#047857]' : 'text-red-700'
+                            enr.status === 'approved' ? 'text-[#047857] dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                           }`}
                         >
                           {enr.status === 'approved' ? 'Approved' : 'Rejected'}
@@ -1136,35 +1138,35 @@ export function TeacherPanel({
             )}
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Registered Students</h2>
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Registered Students</h2>
             {students.length === 0 ? (
-              <p className="text-sm text-slate-500">No students registered yet.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">No students registered yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
                   <thead>
-                    <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
                       <th className="py-2 pr-4 font-medium">Student</th>
                       <th className="py-2 px-3 font-medium">Exam</th>
                       <th className="py-2 px-3 font-medium">Access Mode</th>
                       <th className="py-2 pl-3 font-medium text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {students.map((st) => (
                       <tr key={st.uid}>
                         <td className="py-3 pr-4">
-                          <p className="font-medium text-slate-900">{st.displayName}</p>
-                          <p className="text-xs text-slate-500">{st.email}</p>
+                          <p className="font-medium text-slate-900 dark:text-slate-100">{st.displayName}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{st.email}</p>
                         </td>
-                        <td className="py-3 px-3 text-slate-600">{st.targetExam}</td>
+                        <td className="py-3 px-3 text-slate-600 dark:text-slate-400">{st.targetExam}</td>
                         <td className="py-3 px-3">
                           <span
                             className={`text-xs font-semibold ${
                               st.role === 'admin' || st.hasProAccess
-                                ? 'text-[#047857]'
-                                : 'text-slate-600'
+                                ? 'text-[#047857] dark:text-emerald-400'
+                                : 'text-slate-600 dark:text-slate-400'
                             }`}
                           >
                             {st.role === 'admin'
@@ -1187,7 +1189,7 @@ export function TeacherPanel({
                                 await loadAdminRecords();
                                 flash('Student access updated.');
                               }}
-                              className="px-3 py-1.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                              className="px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg"
                             >
                               {st.hasProAccess ? 'Revoke Pro' : 'Grant Pro Access'}
                             </button>
@@ -1201,19 +1203,19 @@ export function TeacherPanel({
             )}
           </section>
 
-          <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Callback & Demo Inquiries</h2>
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Callback & Demo Inquiries</h2>
             {inquiries.length === 0 ? (
-              <p className="text-sm text-slate-500">No inquiries yet.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">No inquiries yet.</p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
                 {inquiries.map((inq) => (
                   <div key={inq.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {inq.name} · {inq.phone} · {inq.exam}
                       </p>
-                      <p className="text-xs text-slate-600">{inq.message || 'Requested demo class callback'}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">{inq.message || 'Requested demo class callback'}</p>
                     </div>
                     {inq.status === 'new' ? (
                       <button
@@ -1223,12 +1225,12 @@ export function TeacherPanel({
                           await loadAdminRecords();
                           flash('Marked inquiry as contacted.');
                         }}
-                        className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] bg-[#1D4ED8]/10 hover:bg-[#1D4ED8]/15 rounded-lg"
+                        className="px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-blue-400 bg-[#1D4ED8]/10 dark:bg-blue-500/20 hover:bg-[#1D4ED8]/15 dark:hover:bg-blue-500/30 rounded-lg"
                       >
                         Mark Contacted
                       </button>
                     ) : (
-                      <span className="text-xs font-semibold text-[#047857]">Contacted</span>
+                      <span className="text-xs font-semibold text-[#047857] dark:text-emerald-400">Contacted</span>
                     )}
                   </div>
                 ))}

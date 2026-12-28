@@ -68,15 +68,15 @@ export function UpgradeModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="upgrade-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs p-4"
     >
-      <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 sm:p-7 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-lg w-full p-6 sm:p-7 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <p className="text-xs font-medium text-[#B45309] mb-1">
+            <p className="text-xs font-medium text-[#B45309] dark:text-amber-400 mb-1">
               Paid Batch Enrollment · ₹{amount.toLocaleString('en-IN')}
             </p>
-            <h2 id="upgrade-modal-title" className="text-xl font-bold text-slate-900">
+            <h2 id="upgrade-modal-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
               {planName}
             </h2>
           </div>
@@ -84,7 +84,7 @@ export function UpgradeModal({
             type="button"
             onClick={onClose}
             aria-label="Close enrollment dialog"
-            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -92,22 +92,22 @@ export function UpgradeModal({
 
         {submitted ? (
           <div className="py-6 text-center space-y-3">
-            <CheckCircle2 className="w-10 h-10 text-[#047857] mx-auto" />
-            <h3 className="text-lg font-semibold text-slate-900">Enrollment request sent</h3>
-            <p className="text-sm text-slate-600 max-w-sm mx-auto leading-relaxed">
+            <CheckCircle2 className="w-10 h-10 text-[#047857] dark:text-emerald-400 mx-auto" />
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Enrollment request sent</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
               Your teacher has received your request for <strong>{planName}</strong>. Once verified, all paid classes, notes, and mock tests will unlock inside your account.
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="mt-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors"
+              className="mt-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg transition-colors"
             >
               Done
             </button>
           </div>
         ) : !user ? (
           <div className="space-y-4">
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
               Sign in with Google first so we can link paid classes, full study notes, and mock tests directly to your student account.
             </p>
             <button
@@ -116,20 +116,20 @@ export function UpgradeModal({
                 onClose();
                 openAuthModal();
               }}
-              className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors"
+              className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 rounded-lg transition-colors"
             >
               Sign In to Continue
             </button>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 leading-relaxed">
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
               How unlock works: submit this enrollment request with your phone number (and optional UPI / transaction reference if paid directly to your teacher). Your teacher approves it from the Teacher Desk to unlock all Paid content immediately.
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5" htmlFor="enr-phone">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="enr-phone">
                   WhatsApp / Mobile Number
                 </label>
                 <input
@@ -139,18 +139,18 @@ export function UpgradeModal({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="98765 43210"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8]"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5" htmlFor="enr-exam">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="enr-exam">
                   Primary Target Exam
                 </label>
                 <select
                   id="enr-exam"
                   value={exam}
                   onChange={(e) => setExam(e.target.value as ExamCategory)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                  className="w-full px-3 py-2 text-sm text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
                 >
                   {EXAM_OPTIONS.map((ex) => (
                     <option key={ex} value={ex}>
@@ -162,7 +162,7 @@ export function UpgradeModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5" htmlFor="enr-ref">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="enr-ref">
                 UPI / Payment Reference (optional)
               </label>
               <input
@@ -171,12 +171,12 @@ export function UpgradeModal({
                 value={paymentRef}
                 onChange={(e) => setPaymentRef(e.target.value)}
                 placeholder="Enter UTR if already paid, or leave blank for callback"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5" htmlFor="enr-note">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5" htmlFor="enr-note">
                 Message for Teacher (optional)
               </label>
               <textarea
@@ -185,12 +185,12 @@ export function UpgradeModal({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Preferred batch timing or exam attempt year..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
               />
             </div>
 
             {error && (
-              <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              <p className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
                 {error}
               </p>
             )}
@@ -199,14 +199,14 @@ export function UpgradeModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] disabled:opacity-60 rounded-lg transition-colors"
+                className="px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors"
               >
                 {submitting ? 'Submitting...' : 'Submit Enrollment Request'}
               </button>

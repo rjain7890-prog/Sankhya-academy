@@ -6,12 +6,12 @@ import { HomeView } from './components/HomeView';
 import { Navbar } from './components/Navbar';
 import { NotesView } from './components/NotesView';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { StudentDashboard } from './components/StudentDashboard';
 import { TeacherPanel } from './components/TeacherPanel';
 import { TestsView } from './components/TestsView';
 import { UpgradeModal } from './components/UpgradeModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import {
   STARTER_CLASSES,
   STARTER_NOTES,
@@ -108,12 +108,12 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#0B1220] text-[#0F172A] dark:text-slate-100 transition-colors">
       <Navbar route={route} onNavigate={(r) => handleNavigate(r, 'All')} />
 
       {emailNeedsVerification && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs sm:text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-lg">
             <span>
               Please verify your email (<strong>{user?.email}</strong>) to save test scores, enroll in batches, and access account features.
               {verifyMsg ? ` ${verifyMsg}` : ''}
@@ -129,7 +129,7 @@ function AppShell() {
                     setVerifyMsg('Please wait a moment before resending.');
                   }
                 }}
-                className="px-3 py-1.5 text-xs font-semibold bg-white border border-amber-300 rounded-md hover:bg-amber-100"
+                className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 rounded-md hover:bg-amber-100 dark:hover:bg-slate-700"
               >
                 Resend Email
               </button>
@@ -139,7 +139,7 @@ function AppShell() {
                   const ok = await reloadUserStatus();
                   setVerifyMsg(ok ? 'Verified!' : 'Not verified yet — check inbox/spam.');
                 }}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0F2A56] rounded-md hover:bg-[#1D4ED8]"
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0F2A56] dark:bg-blue-600 rounded-md hover:bg-[#1D4ED8] dark:hover:bg-blue-500"
               >
                 I Verified — Refresh
               </button>
@@ -150,7 +150,7 @@ function AppShell() {
 
       {authError && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
-          <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg">
             <span>{authError}</span>
             <button
               type="button"
@@ -219,19 +219,19 @@ function AppShell() {
         {route === 'dashboard' && (
           <>
             {!authReady ? (
-              <div className="max-w-7xl mx-auto px-4 py-16 text-sm text-slate-500">
+              <div className="max-w-7xl mx-auto px-4 py-16 text-sm text-slate-500 dark:text-slate-400">
                 Loading account...
               </div>
             ) : !user ? (
               <div className="max-w-md mx-auto px-4 py-20 text-center space-y-4">
-                <h1 className="text-2xl font-bold text-slate-900">Sign in to your account</h1>
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Sign in to your account</h1>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   Students can track mock test scores and unlock paid batches. Teachers can sign in to publish live classes, notes, and tests.
                 </p>
                 <button
                   type="button"
                   onClick={openAuthModal}
-                  className="px-6 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors"
+                  className="px-6 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:bg-blue-600 dark:hover:bg-blue-500 rounded-lg transition-colors"
                 >
                   Sign In / Create Account
                 </button>
@@ -257,7 +257,7 @@ function AppShell() {
         )}
       </main>
 
-      <footer className="bg-white border-t border-slate-200 mt-auto">
+      <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-auto transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="flex items-center gap-3">
             <img
@@ -266,31 +266,30 @@ function AppShell() {
               className="w-9 h-9 rounded-lg object-cover shrink-0"
             />
             <div>
-              <p className="font-display text-base font-bold text-[#0B2C59]">Sankhya Academy</p>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="font-display text-base font-bold text-[#0B2C59] dark:text-slate-100">Sankhya Academy</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Maths & Reasoning coaching for UPSC CDS, NDA, SSC, Banking & Railway exams.
               </p>
             </div>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">
-            <button type="button" onClick={() => handleNavigate('home')} className="hover:text-slate-900">
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <button type="button" onClick={() => handleNavigate('home')} className="hover:text-slate-900 dark:hover:text-white">
               Home
             </button>
-            <button type="button" onClick={() => handleNavigate('classes')} className="hover:text-slate-900">
+            <button type="button" onClick={() => handleNavigate('classes')} className="hover:text-slate-900 dark:hover:text-white">
               Classes
             </button>
-            <button type="button" onClick={() => handleNavigate('notes')} className="hover:text-slate-900">
+            <button type="button" onClick={() => handleNavigate('notes')} className="hover:text-slate-900 dark:hover:text-white">
               Notes
             </button>
-            <button type="button" onClick={() => handleNavigate('tests')} className="hover:text-slate-900">
+            <button type="button" onClick={() => handleNavigate('tests')} className="hover:text-slate-900 dark:hover:text-white">
               Tests
             </button>
-            <button type="button" onClick={() => handleNavigate('dashboard')} className="hover:text-slate-900">
+            <button type="button" onClick={() => handleNavigate('dashboard')} className="hover:text-slate-900 dark:hover:text-white">
               Dashboard
             </button>
-            <PWAInstallButton />
           </nav>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-400 dark:text-slate-500">
             © {new Date().getFullYear()} Sankhya Academy
           </p>
         </div>
@@ -314,9 +313,11 @@ function AppShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <AppShell />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <AppShell />
+        </AuthProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

@@ -1,8 +1,8 @@
-import { Menu, X } from 'lucide-react';
+import { Menu, Moon, Sun, X } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import type { AppRoute } from '../types/models';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   route: AppRoute;
@@ -19,6 +19,7 @@ const NAV_ITEMS: { id: AppRoute; label: string }[] = [
 
 export function Navbar({ route, onNavigate }: NavbarProps) {
   const { user, isAdmin, openAuthModal, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNav = (id: AppRoute) => {
@@ -30,13 +31,13 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
   const firstName = user?.displayName?.split(' ')[0] || 'Account';
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Brand mark + wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#0B2C59] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded"
+          className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#0B2C59] dark:text-slate-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded"
         >
           <img
             src="/logo.png"
@@ -57,8 +58,8 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                 onClick={() => handleNav(item.id)}
                 className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-sm ${
                   active
-                    ? 'text-[#1D4ED8] border-[#1D4ED8]'
-                    : 'text-slate-600 border-transparent hover:text-slate-900 hover:border-slate-300'
+                    ? 'text-[#1D4ED8] dark:text-blue-400 border-[#1D4ED8] dark:border-blue-400'
+                    : 'text-slate-600 dark:text-slate-300 border-transparent hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
                 {item.id === 'dashboard' && isAdmin ? 'Teacher Desk' : item.label}
@@ -67,8 +68,18 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
           })}
         </nav>
 
-        {/* Zone 3: Single primary action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Theme toggle + primary action */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={isDark ? 'Light mode' : 'Dark mode'}
+            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
           {user ? (
             <button
               type="button"
@@ -79,7 +90,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                   handleNav('dashboard');
                 }
               }}
-              className="hidden sm:inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#0F2A56] hover:bg-[#1D4ED8] rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+              className="hidden sm:inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#0F2A56] dark:bg-blue-600 hover:bg-[#1D4ED8] dark:hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               {route === 'dashboard' ? 'Sign Out' : firstName}
             </button>
@@ -87,7 +98,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
             <button
               type="button"
               onClick={openAuthModal}
-              className="hidden sm:inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+              className="hidden sm:inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#0F2A56] dark:bg-blue-600 dark:hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               Sign In
             </button>
@@ -97,7 +108,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -105,7 +116,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
+        <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-1">
           {NAV_ITEMS.map((item) => {
             const active = route === item.id;
             return (
@@ -114,17 +125,24 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                 type="button"
                 onClick={() => handleNav(item.id)}
                 className={`w-full text-left px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                  active ? 'bg-[#1D4ED8]/10 text-[#1D4ED8]' : 'text-slate-700 hover:bg-slate-50'
+                  active
+                    ? 'bg-[#1D4ED8]/10 dark:bg-blue-500/20 text-[#1D4ED8] dark:text-blue-400'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
                 {item.id === 'dashboard' && isAdmin ? 'Teacher Desk' : item.label}
               </button>
             );
           })}
-          <div className="pt-2 border-t border-slate-100 space-y-2">
-            <div className="flex justify-center">
-              <PWAInstallButton />
-            </div>
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg transition-colors"
+            >
+              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+              {isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            </button>
             {user ? (
               <button
                 type="button"
@@ -132,7 +150,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                   setMobileOpen(false);
                   void logout();
                 }}
-                className="w-full py-2.5 text-sm font-semibold text-white bg-[#0F2A56] rounded-lg"
+                className="w-full py-2.5 text-sm font-semibold text-white bg-[#0F2A56] dark:bg-blue-600 rounded-lg"
               >
                 Sign Out ({firstName})
               </button>
@@ -143,7 +161,7 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
                   setMobileOpen(false);
                   openAuthModal();
                 }}
-                className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] rounded-lg"
+                className="w-full py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] dark:bg-blue-600 rounded-lg"
               >
                 Sign In
               </button>
